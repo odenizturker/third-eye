@@ -12,14 +12,14 @@ Three artifacts, three roles:
 
 - **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content.
 - **Architecture docs** (`docs/architecture/`) hold the **target state**: how the system should be shaped, at contract level. They are never versioned and never deleted when work ships; they always hold the latest decision.
-- **The code** is the **current state**. The gap between the architecture docs and the code is what the ticket skill turns into tickets.
+- **The code** is the **current state**. The gap between the architecture docs and the code is what `to-tickets` turns into tickets.
 
 Division of labour:
 
 | Step | Decides | Never decides |
 | --- | --- | --- |
 | This skill | Modules, interfaces (types, invariants, ordering, errors), seams, dependencies and adapters, data ownership, rule ownership, the gate command, where modules live, what is protected | Order of work, slicing, tool configuration, lint rules |
-| Ticket skill | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
+| `to-tickets` | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
 | Implementer | Everything behind an interface | Interfaces, seams, data ownership |
 
 Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md](FORMAT.md) before writing.
@@ -111,7 +111,7 @@ Sort its questions into three piles:
 Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. Then, following FORMAT.md:
 
 - set `lifecycle: architected`, `generated` and `verified` on every module, decision and guardrails file you created or changed;
-- set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for the ticket skill;
+- set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for `to-tickets`;
 - update the indexes.
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
@@ -120,7 +120,7 @@ Do not touch spec content, tickets or code.
 
 ### 8. Report
 
-List the files written, the decisions made outside the feature, the contradictions resolved, and the choices you made from the builder check's minor pile. The next step is the ticket skill.
+List the files written, the decisions made outside the feature, the contradictions resolved, and the choices you made from the builder check's minor pile. The next step is `to-tickets`.
 
 ## Rules of thumb
 

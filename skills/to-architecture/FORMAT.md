@@ -180,7 +180,7 @@ Other modules import a module only through `index.ts` in that folder.
 
 All five sections appear, in this order.
 
-- **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. Write the command even if it does not exist yet; `lifecycle: architected` tells the ticket skill to build it first.
+- **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. Write the command even if it does not exist yet; `lifecycle: architected` tells `to-tickets` to build it first.
 - **Layout:** the first line is the path pattern for a module's code, alone on the line and in backticks. `<module>` stands for the module doc's file name and `<domain>` for its folder. Below it, how other modules may reach in. This is the only place in the bundle that names a code location.
 - **Protected:** one bullet per path or glob, in backticks, optionally followed by why. These change only with the user's approval, never as a side effect of other work: tool configuration, the gate's own script, CI, and this file, which is always listed.
 - **Banned markers:** one bullet per piece of text that switches a check off, in backticks: suppression comments, skipped tests. The gate fails when one appears in the code. `None.` when the stack has none.
@@ -207,20 +207,20 @@ Module, decision and guardrails files share the same keys.
 
 ### `lifecycle`
 
-The same values as specs, so the ticket skill can treat both the same way:
+The same values as specs, so `to-tickets` can treat both the same way:
 
 | Value | Meaning | Written by |
 | --- | --- | --- |
 | `architected` | The doc changed and the code does not match it yet | `to-architecture` |
-| `ticketed` | Tickets exist for the gap | the ticket skill |
+| `ticketed` | Tickets exist for the gap | `to-tickets` |
 | `implemented` | The code matches the doc at contract level | the step that verifies the implementation |
 
 - Any edit to a module, decision or guardrails file sets `lifecycle: architected`, whatever it was before. The one exception is `to-spec` renaming a rule's reference in a Rules owned table after an approved rename: the design did not change, so the `lifecycle` stays.
-- **Removing a module or decision:** do not delete the file. Set `status: deprecated` and `lifecycle: architected`, and state in Purpose what replaces it. The ticket skill reads this as "remove from the code". The step that sets `implemented` deletes the file once the code no longer contains it.
+- **Removing a module or decision:** do not delete the file. Set `status: deprecated` and `lifecycle: architected`, and state in Purpose what replaces it. `to-tickets` reads this as "remove from the code". The step that sets `implemented` deletes the file once the code no longer contains it.
 
 ### Specs
 
-On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells the ticket skill to remove the feature. It never edits anything else in a spec.
+On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec.
 
 ## Index files
 

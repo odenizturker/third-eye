@@ -260,6 +260,16 @@ const replace = (from, to) => (content) => {
   return content.replace(from, to);
 };
 
+// The first fenced example in a FORMAT doc that opens with \`opening\`, at or after the text \`after\`.
+function block(file, opening, after = "") {
+  const text = readFileSync(join(dirname(SCRIPT), "..", file), "utf8");
+  const start = text.indexOf(opening, text.indexOf(after));
+  assert.notEqual(start, -1, `${file} has no ${opening} block`);
+  const fence = opening.match(/^`+/)[0];
+  const from = start + opening.length + 1;
+  return text.slice(from, text.indexOf(`\n${fence}\n`, from) + 1);
+}
+
 test("accepts docs that follow both formats", () => {
   const { status, output } = run();
   assert.equal(status, 0, output);
@@ -275,15 +285,6 @@ test("has nothing to check in a project without docs", () => {
 
 test("the example files in the FORMAT docs still pass", () => {
   // Guards the checker and the formats against drifting apart.
-  const skills = join(dirname(SCRIPT), "..");
-  const block = (file, opening, after = "") => {
-    const text = readFileSync(join(skills, file), "utf8");
-    const start = text.indexOf(opening, text.indexOf(after));
-    assert.notEqual(start, -1, `${file} has no ${opening} block`);
-    const fence = opening.match(/^`+/)[0];
-    const from = start + opening.length + 1;
-    return text.slice(from, text.indexOf(`\n${fence}\n`, from) + 1);
-  };
   const { status, output } = run({
     [SPEC]: block("to-spec/FORMAT.md", "```markdown").replace("lifecycle: draft", "lifecycle: architected"),
     "docs/specs/orders/order-cancellation.md": VALID[SPEC]
@@ -458,4 +459,134 @@ test("rejects unknown commands and options", () => {
   assert.equal(run({}, ["verify"]).status, 2);
   assert.equal(run({}, ["check", "--strict"]).status, 2);
   assert.equal(run({}, ["check", "--in-scope", "docs/specs/orders/nope.md"]).status, 2);
+});
+
+// ---------------------------------------------------------------- tickets
+
+const GATE = "docs/tickets/01-set-up-the-gate.md";
+const REFUND = "docs/tickets/02-refund-part-of-a-delivered-order.md";
+const EXTRA = "docs/tickets/03-something-else.md";
+const TICKETS = {
+  [GATE]: `---
+type: Ticket
+title: Set up the gate
+status: open
+kind: gate
+subject: docs/architecture/guardrails.md
+---
+`,
+  [REFUND]: `---
+type: Ticket
+title: Refund part of a delivered order
+status: open
+closes: [orders.refund_window, orders.partial_refund_allowed]
+blocked_by: [01-set-up-the-gate]
+---
+`,
+};
+const TICKET_ARGS = ["tickets", "docs/tickets", "--in-scope", SPEC];
+const ticket = (fields) => `---\ntype: Ticket\ntitle: Something else\nstatus: open\n${fields}\n---\n`;
+
+function runTickets(edits = {}, args = TICKET_ARGS) {
+  const files = { ...TICKETS };
+  for (const [path, edit] of Object.entries(edits)) {
+    files[path] = typeof edit === "function" ? edit(files[path] ?? VALID[path]) : edit;
+  }
+  return run(files, args);
+}
+
+function ticketsFail(edits, expected, args) {
+  const { status, output } = runTickets(edits, args);
+  assert.equal(status, 1, output);
+  assert.match(output, expected);
+}
+
+test("accepts a draft that closes every rule needing work exactly once", () => {
+  const { status, output } = runTickets();
+  assert.equal(status, 0, output);
+  assert.match(output, /OK \(2 tickets closing 2 rules\)/);
+});
+
+test("the example tickets in the FORMAT doc still pass", () => {
+  const { status, output } = runTickets({
+    [GATE]: block("to-tickets/FORMAT.md", "```markdown", "A ticket that closes no rule:"),
+    [REFUND]: block("to-tickets/FORMAT.md", "```markdown", "## Local tickets"),
+  });
+  assert.equal(status, 0, output);
+});
+
+test("every rule that needs work is closed by exactly one ticket", () => {
+  ticketsFail(
+    { [REFUND]: replace("orders.refund_window, orders.partial_refund_allowed", "orders.refund_window") },
+    /rule orders\.partial_refund_allowed is closed by no ticket/,
+  );
+  ticketsFail(
+    { [EXTRA]: ticket("closes: [orders.refund_window]") },
+    /rule orders\.refund_window is closed by 02-refund-part-of-a-delivered-order, 03-something-else/,
+  );
+  // Without --in-scope nothing has to be covered, but a rule still cannot be closed twice.
+  assert.equal(runTickets({ [REFUND]: replace(", orders.partial_refund_allowed", "") }, ["tickets", "docs/tickets"]).status, 0);
+});
+
+test("a ticket only closes rules that need work", () => {
+  ticketsFail({ [EXTRA]: ticket("closes: [orders.no_such_rule]") }, /closes orders\.no_such_rule, but there is no such rule/);
+  ticketsFail(
+    { [EXTRA]: ticket("closes: [orders.gift_card_refund]") },
+    /closes orders\.gift_card_refund, but that rule needs no work: it is not in the spec's pending map/,
+  );
+  ticketsFail({ [SPEC]: replace("lifecycle: architected", "lifecycle: draft") }, /is in scope but its lifecycle is draft/);
+  ticketsFail(
+    { [SPEC]: replace(/lifecycle: architected\npending:\n.*\n.*\n/, "lifecycle: implemented\n") },
+    /that rule needs no work: its spec is implemented/,
+    ["tickets", "docs/tickets"],
+  );
+});
+
+test("a deprecated spec's rules are all closed as retired", () => {
+  const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: architected\n");
+  const unowned = replace(/\| Rule \| Seam \|[\s\S]*`evaluate` \|\n/, "None.\n");
+  assert.equal(runTickets({ [SPEC]: deprecated, [MODULE]: unowned }).status, 0);
+  ticketsFail(
+    { [SPEC]: deprecated, [MODULE]: unowned, [REFUND]: replace(", orders.partial_refund_allowed", "") },
+    /rule orders\.partial_refund_allowed is closed by no ticket/,
+  );
+});
+
+test("tickets that close no rule", () => {
+  ticketsFail({ [EXTRA]: ticket("blocked_by: [01-set-up-the-gate]") }, /closes no rule, so it needs a kind/);
+  ticketsFail({ [EXTRA]: ticket("kind: layer\nsubject: docs/architecture/persistence.md") }, /There is no ticket for building a layer/);
+  ticketsFail({ [REFUND]: replace("blocked_by:", "kind: prefactor\nblocked_by:") }, /closes rules, so it has no kind and no subject/);
+  ticketsFail({ [GATE]: replace("docs/architecture/guardrails.md", "docs/architecture/persistence.md") }, /a gate ticket's subject is/);
+  ticketsFail({ [EXTRA]: ticket(`kind: removal\nsubject: ${LIFECYCLE}`) }, /must be marked for removal/);
+  ticketsFail({ [EXTRA]: ticket(`kind: architecture\nsubject: ${SPEC}`) }, /subject must be an architecture doc/);
+  assert.equal(runTickets({ [EXTRA]: ticket(`kind: prefactor\nsubject: ${LIFECYCLE}`) }).status, 0);
+});
+
+test("blocking edges", () => {
+  ticketsFail({ [REFUND]: replace("01-set-up-the-gate", "07-nowhere") }, /blocked_by names 07-nowhere, which is not a ticket/);
+  ticketsFail({ [REFUND]: replace("01-set-up-the-gate", "02-refund-part-of-a-delivered-order") }, /is blocked by itself/);
+  ticketsFail(
+    { [GATE]: replace("kind: gate", "kind: gate\nblocked_by: [02-refund-part-of-a-delivered-order]") },
+    /blocking edges form a cycle: .* -> .* -> /,
+  );
+  assert.equal(runTickets({ [REFUND]: replace("[01-set-up-the-gate]", '[01-set-up-the-gate, "#12"]') }).status, 0);
+});
+
+test("ticket files", () => {
+  ticketsFail({ [GATE]: (content) => `${content}\nCreate a check script in package.json.\n` }, /has a body: a ticket is its frontmatter only/);
+  ticketsFail({ [GATE]: replace("status: open", "status: done") }, /status must be open or in-progress/);
+  ticketsFail({ [GATE]: replace("type: Ticket", "type: Task") }, /type must be Ticket/);
+  ticketsFail({ [GATE]: null, "docs/tickets/gate.md": TICKETS[GATE], [REFUND]: replace("blocked_by: [01-set-up-the-gate]\n", "") }, /must be named <NN>-<slug>\.md/);
+  ticketsFail({ [REFUND]: replace("closes: [orders.refund_window, orders.partial_refund_allowed]", "closes: orders.refund_window") }, /closes must be a list/);
+});
+
+test("an architected guardrails file needs a gate ticket", () => {
+  const alone = { [GATE]: null, [REFUND]: replace("blocked_by: [01-set-up-the-gate]\n", "") };
+  ticketsFail(alone, /guardrails\.md: is architected, so the gate is not in place yet: cut a gate ticket/);
+  assert.equal(runTickets({ ...alone, [GUARDRAILS]: replace("lifecycle: architected", "lifecycle: implemented") }).status, 0);
+});
+
+test("tickets needs a directory that exists", () => {
+  assert.equal(run({}, ["tickets"]).status, 2);
+  assert.equal(run({}, ["tickets", "docs/tickets"]).status, 2);
 });

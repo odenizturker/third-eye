@@ -10,13 +10,17 @@ import { dirname, join, relative, resolve } from "node:path";
 const USAGE = `Usage:
   check-docs.mjs check [--root <dir>] [--in-scope <spec-file>]...
   check-docs.mjs coverage [--root <dir>] [<domain>...]
+  check-docs.mjs tickets <dir> [--root <dir>] [--in-scope <spec-file>]...
 
   check      Report every broken format rule. Exits 1 if there is any.
   coverage   Print the rule -> module -> seam table, for the given domains or all of them.
+  tickets    Check a directory of ticket files against the docs. Exits 1 on any problem.
 
   --root      Project root holding docs/. Default: the current directory.
-  --in-scope  A spec being architected right now. Its rules must all be owned,
-              even though its lifecycle still says draft.`;
+  --in-scope  With check: a spec being architected right now. Its rules must all
+              be owned, even though its lifecycle still says draft.
+              With tickets: a spec being ticketed right now. Every rule of it
+              that needs work must be closed by exactly one ticket.`;
 
 const SPEC_SECTIONS = ["Purpose", "Actors", "User stories", "Rules", "Out of scope"];
 const MODULE_SECTIONS = ["Purpose", "Interface", "Seam and dependencies", "Data", "Rules owned", "Left to implementation"];
@@ -26,14 +30,17 @@ const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "dep
 const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
 const PENDING_VALUES = ["new", "changed", "retired"];
+const TICKET_STATUSES = ["open", "in-progress"];
+const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal"];
+const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
 const RULE_REF = /^([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)$/;
 
 // ---------------------------------------------------------------- arguments
 
 function parseArgs(argv) {
-  const args = { command: argv[0], root: process.cwd(), inScope: [], domains: [] };
-  if (args.command !== "check" && args.command !== "coverage") usageError();
+  const args = { command: argv[0], root: process.cwd(), inScope: [], domains: [], ticketsDir: null };
+  if (!["check", "coverage", "tickets"].includes(args.command)) usageError();
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--root" || arg === "--in-scope") {
@@ -45,10 +52,13 @@ function parseArgs(argv) {
       usageError(`unknown option ${arg}`);
     } else if (args.command === "coverage") {
       args.domains.push(arg);
+    } else if (args.command === "tickets" && args.ticketsDir === null) {
+      args.ticketsDir = arg;
     } else {
       usageError(`unexpected argument ${arg}`);
     }
   }
+  if (args.command === "tickets" && args.ticketsDir === null) usageError("tickets needs the directory holding the ticket files");
   args.root = resolve(args.root);
   return args;
 }
@@ -605,7 +615,7 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
   checkRootIndex(archRoot, domains);
   checkIndexLists(join(archRoot, "index.md"), "Decisions", decisions, archRoot);
   if (guardrails) checkIndexLists(join(archRoot, "index.md"), "Guardrails", [guardrails], archRoot);
-  return { modules, decisions };
+  return { modules, decisions, guardrails };
 }
 
 // ---------------------------------------------------------------- rule ownership
@@ -687,6 +697,142 @@ function printCoverage(specs, modules, domains) {
   }
 }
 
+// ---------------------------------------------------------------- tickets
+
+// The rules of a spec that still need work, as rule name -> new, changed or retired.
+// Empty unless architecture has dealt with the spec and the work has not shipped.
+function rulesNeedingWork(spec) {
+  const work = new Map();
+  const { lifecycle, status, pending } = spec.frontmatter;
+  if (!["architected", "ticketed"].includes(lifecycle)) return work;
+  if (status === "deprecated") {
+    for (const { name } of spec.rules) work.set(name, "retired");
+  } else if (pending && typeof pending === "object") {
+    for (const [name, change] of Object.entries(pending)) work.set(name, change);
+  } else {
+    for (const { name } of spec.rules) work.set(name, "new");
+  }
+  return work;
+}
+
+function readTicket(file) {
+  const doc = readDoc(file);
+  const fm = doc.frontmatter ?? {};
+  const name = file.split(/[\\/]/).pop();
+  const list = (key) => {
+    if (fm[key] === undefined) return [];
+    if (Array.isArray(fm[key]) && fm[key].every((item) => typeof item === "string")) return fm[key];
+    problem(file, `${key} must be a list, as in ${key}: [a, b]`);
+    return [];
+  };
+  const ticket = { file, id: name.replace(/\.md$/, ""), closes: list("closes"), blockedBy: list("blocked_by"), kind: fm.kind, subject: fm.subject };
+
+  if (doc.frontmatter === null) problem(file, "has no frontmatter");
+  if (!TICKET_FILE.test(name)) problem(file, "must be named <NN>-<slug>.md: a number, then the title in kebab-case");
+  if (fm.type !== "Ticket") problem(file, `type must be Ticket, found "${fm.type ?? ""}"`);
+  if (typeof fm.title !== "string" || !fm.title) problem(file, "frontmatter is missing title");
+  if (!TICKET_STATUSES.includes(fm.status)) problem(file, `status must be ${TICKET_STATUSES.join(" or ")}, found "${fm.status ?? ""}"`);
+  if (doc.prose.some((line) => line.trim()) || doc.sections.length) {
+    problem(file, "has a body: a ticket is its frontmatter only. What to build is in the spec, the shape is in the architecture docs");
+  }
+  return ticket;
+}
+
+function checkTickets(dir, specs, architecture, inScope) {
+  if (!existsSync(dir)) usageError(`no directory ${dir}`);
+  const tickets = listMarkdown(dir).map(readTicket);
+  const ids = new Set(tickets.map((ticket) => ticket.id));
+
+  const rules = new Map();
+  for (const spec of specs) {
+    const work = rulesNeedingWork(spec);
+    for (const name of [...spec.rules.map((rule) => rule.name), ...spec.retired]) {
+      rules.set(`${spec.domain}.${name}`, { spec, change: work.get(name) });
+    }
+  }
+  const archDocs = new Map(
+    [...architecture.modules, ...architecture.decisions, ...(architecture.guardrails ? [architecture.guardrails] : [])].map((doc) => [doc.file, doc]),
+  );
+  const guardrailsFile = architecture.guardrails?.file;
+
+  const closedBy = new Map();
+  for (const ticket of tickets) {
+    const { file, closes, kind, subject } = ticket;
+    for (const ref of closes) {
+      const rule = rules.get(ref);
+      if (!rule) {
+        problem(file, `closes ${ref}, but there is no such rule in docs/specs/`);
+      } else if (!rule.change) {
+        const lifecycle = rule.spec.frontmatter.lifecycle;
+        const why = ["architected", "ticketed"].includes(lifecycle) ? "it is not in the spec's pending map" : `its spec is ${lifecycle}`;
+        problem(file, `closes ${ref}, but that rule needs no work: ${why}`);
+      }
+      closedBy.set(ref, [...(closedBy.get(ref) ?? []), ticket]);
+    }
+
+    if (closes.length) {
+      if (kind !== undefined || subject !== undefined) problem(file, "closes rules, so it has no kind and no subject");
+    } else if (!TICKET_KINDS.includes(kind)) {
+      problem(file, `closes no rule, so it needs a kind (${TICKET_KINDS.join(", ")}) and a subject. There is no ticket for building a layer`);
+    } else {
+      const doc = typeof subject === "string" ? archDocs.get(resolve(root, subject)) : undefined;
+      if (!doc) {
+        problem(file, `subject must be an architecture doc, as a path from the project root, found "${subject ?? ""}"`);
+      } else if (kind === "gate" && doc.file !== guardrailsFile) {
+        problem(file, "a gate ticket's subject is docs/architecture/guardrails.md");
+      } else if (kind === "removal" && doc.frontmatter.status !== "deprecated") {
+        problem(file, "a removal ticket's subject must be marked for removal (status: deprecated)");
+      }
+    }
+
+    for (const blocker of ticket.blockedBy) {
+      if (/^#\d+$/.test(blocker)) continue;
+      if (blocker === ticket.id) problem(file, "is blocked by itself");
+      else if (!ids.has(blocker)) problem(file, `blocked_by names ${blocker}, which is not a ticket in this directory or an issue number`);
+    }
+  }
+
+  for (const [ref, holders] of closedBy) {
+    if (holders.length > 1) {
+      const names = holders.map((ticket) => ticket.id).join(", ");
+      for (const ticket of holders) problem(ticket.file, `rule ${ref} is closed by ${names}: every rule is closed by exactly one ticket`);
+    }
+  }
+  for (const spec of specs) {
+    if (!inScope.has(spec.file)) continue;
+    const work = rulesNeedingWork(spec);
+    if (!["architected", "ticketed"].includes(spec.frontmatter.lifecycle)) {
+      problem(spec.file, `is in scope but its lifecycle is ${spec.frontmatter.lifecycle}: tickets are cut from specs that are architected`);
+    }
+    for (const name of work.keys()) {
+      const ref = `${spec.domain}.${name}`;
+      if (!closedBy.has(ref)) problem(spec.file, `rule ${ref} is closed by no ticket: every rule that needs work goes into exactly one`);
+    }
+  }
+
+  const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+  const state = new Map();
+  const visit = (ticket, trail) => {
+    if (state.get(ticket.id) === "done") return;
+    if (state.get(ticket.id) === "open") {
+      const cycle = [...trail.slice(trail.indexOf(ticket.id)), ticket.id].join(" -> ");
+      problem(ticket.file, `blocking edges form a cycle: ${cycle}`);
+      return;
+    }
+    state.set(ticket.id, "open");
+    for (const blocker of ticket.blockedBy) {
+      if (byId.has(blocker) && blocker !== ticket.id) visit(byId.get(blocker), [...trail, ticket.id]);
+    }
+    state.set(ticket.id, "done");
+  };
+  for (const ticket of tickets) visit(ticket, []);
+
+  if (architecture.guardrails?.frontmatter.lifecycle === "architected" && !tickets.some((ticket) => ticket.kind === "gate")) {
+    problem(guardrailsFile, "is architected, so the gate is not in place yet: cut a gate ticket");
+  }
+  return tickets;
+}
+
 // ---------------------------------------------------------------- main
 
 function main() {
@@ -700,7 +846,8 @@ function main() {
   }
 
   const { specs, domains } = loadSpecs(specsRoot);
-  const { modules, decisions } = loadArchitecture(archRoot, domains, existsSync(specsRoot));
+  const architecture = loadArchitecture(archRoot, domains, existsSync(specsRoot));
+  const { modules, decisions } = architecture;
 
   if (args.command === "coverage") {
     printCoverage(specs, modules, args.domains);
@@ -714,10 +861,14 @@ function main() {
     inScope.add(file);
   }
   checkOwnership(specs, modules, inScope);
+  const tickets = args.command === "tickets" ? checkTickets(resolve(root, args.ticketsDir), specs, architecture, inScope) : null;
 
   if (problems.length === 0) {
     const ruleCount = specs.reduce((count, spec) => count + spec.rules.length, 0);
-    console.log(`check-docs: OK (${specs.length} specs, ${ruleCount} rules, ${modules.length} modules, ${decisions.length} decisions)`);
+    const counted = tickets
+      ? `${tickets.length} tickets closing ${new Set(tickets.flatMap((ticket) => ticket.closes)).size} rules`
+      : `${specs.length} specs, ${ruleCount} rules, ${modules.length} modules, ${decisions.length} decisions`;
+    console.log(`check-docs: OK (${counted})`);
     return;
   }
   const seen = new Set();

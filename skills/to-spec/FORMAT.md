@@ -127,7 +127,7 @@ Inside specs, rules are referred to by their bare name. The domain qualifier is 
 | --- | --- | --- |
 | `draft` | Written or changed, architecture not yet extracted | `to-spec` |
 | `architected` | Architecture has been extracted | the architecture skill |
-| `ticketed` | Tickets have been created | the ticket skill |
+| `ticketed` | Tickets have been created | `to-tickets` |
 | `implemented` | Built and shipped | decided when designing the downstream skills |
 | `deprecated` | The feature was removed | `to-spec` |
 

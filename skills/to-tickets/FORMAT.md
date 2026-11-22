@@ -1,0 +1,123 @@
+# Ticket format
+
+A ticket says **which work belongs together and what must come first**. Nothing else: what to build is in the spec, how
+it is shaped is in the architecture docs, and how to write it is the implementer's call.
+
+## Fields
+
+| Field            | Value                                                                                                                    |
+|------------------|--------------------------------------------------------------------------------------------------------------------------|
+| Title            | A short name for what works once the ticket is done, in the glossary's terms                                             |
+| Closes           | The rules this ticket closes, as `<domain>.<rule_name>`                                                                  |
+| Kind and subject | Only on a ticket that closes no rule. See below                                                                          |
+| Blocked by       | The tickets that must be done before this one can start. Empty when it can start now                                     |
+| Status           | `open` when cut, `in-progress` while someone is implementing it. A finished ticket is deleted (local) or closed (GitHub) |
+
+A ticket has no description, no acceptance criteria, no pointer into the architecture docs, no file paths and no code.
+Each of those already lives somewhere else, and a copy here would drift from it.
+
+## Reading a ticket
+
+Everything an implementer needs follows from the rules a ticket closes:
+
+- **What to build:** each rule's statement and examples in its spec. The spec's `pending` map says whether the rule is
+  `new`, `changed` or `retired`; with no `pending` map every rule is new, and in a deprecated spec every rule is
+  retired.
+- **The contract:** the doc of the module that owns the rule, found through the Rules owned tables (`check-docs`'s
+  `coverage` command prints them), and the docs of the modules it links as dependencies.
+- **Where the code goes and how it is checked:** the Layout and Gate sections of `docs/architecture/guardrails.md`.
+
+## Done
+
+The same for every ticket, so it is written here once and never on a ticket:
+
+- For every rule the ticket closes, each example in the spec has a test at the seam named in Rules owned, titled
+  `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples.
+- For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
+- For a ticket that closes no rule, the code matches its subject doc.
+- The gate command exits 0.
+
+## Tickets that close no rule
+
+Allowed in four cases only. Each names its `kind` and its `subject`, an architecture doc given as a path from the
+project root.
+
+| Kind           | When                                                                                                               | Subject                                  |
+|----------------|--------------------------------------------------------------------------------------------------------------------|------------------------------------------|
+| `gate`         | The gate command, the protected files or the banned markers in the guardrails file are not in place yet            | `docs/architecture/guardrails.md`        |
+| `prefactor`    | Existing code has to be reshaped before a slice can land: make the change easy, then make the easy change          | The module doc the code is moved towards |
+| `architecture` | An architecture-only change with no rule behind it: merging modules, introducing a port, a step of a wide refactor | The module or decision doc that changed  |
+| `removal`      | A module or decision is marked for removal                                                                         | The doc with `status: deprecated`        |
+
+Anything else closes at least one rule. In particular there is no ticket for building a layer ("create the
+repositories", "set up the controllers"): new infrastructure is built by the first slice that needs it.
+
+## Local tickets
+
+When the project has no GitHub remote, tickets are files under `docs/tickets/`, one per ticket, named `<NN>-<slug>.md`:
+a number and the title in kebab-case. Number in dependency order, blockers first, continuing from the highest number
+already there.
+
+```markdown
+---
+type: Ticket
+title: Refund part of a delivered order
+status: open
+closes: [orders.refund_window, orders.partial_refund_allowed]
+blocked_by: [01-set-up-the-gate]
+---
+```
+
+A ticket that closes no rule:
+
+```markdown
+---
+type: Ticket
+title: Set up the gate
+status: open
+kind: gate
+subject: docs/architecture/guardrails.md
+---
+```
+
+- `closes` and `kind`/`subject` never appear together. `blocked_by` is omitted when nothing blocks the ticket.
+- `blocked_by` names other tickets by file name without `.md`.
+- The file has frontmatter and no body.
+- `docs/tickets/` has no index. A finished ticket's file is deleted; git keeps the history.
+
+## GitHub issues
+
+When the project has a GitHub remote and `gh` works, tickets are issues with the label `ticket`. The same fields, as
+lines in the issue body:
+
+```markdown
+**Closes:** `orders.refund_window`, `orders.partial_refund_allowed`
+
+**Blocked by:** #12
+```
+
+```markdown
+**Kind:** gate
+
+**Subject:** docs/architecture/guardrails.md
+```
+
+- The title is the issue title. The status is the issue's state: open, open with the label `in-progress`, or closed.
+- Leave out the Blocked by line when nothing blocks the ticket.
+- The body holds these lines and nothing else.
+
+## The draft
+
+Before anything is published, the whole set is written as local ticket files (the format above) and checked with
+`check-docs`'s `tickets` command. For local tickets the draft directory is `docs/tickets/` itself. For GitHub it is a
+fresh directory under the OS temp dir, and each issue is then created from its file.
+
+The check holds for every draft:
+
+- Every rule in an in-scope spec that still needs work is closed by exactly one ticket, and no rule is closed by two.
+- Every rule a ticket closes exists and needs work: its spec is `architected` or `ticketed`, and the rule is in the
+  `pending` map when there is one.
+- A ticket closes rules or has a `kind` and `subject`, never both and never neither. A `gate` ticket's subject is the
+  guardrails file; a `removal` ticket's subject is marked for removal.
+- Every `blocked_by` entry is another ticket in the draft or an issue number, and the blocking edges form no cycle.
+- If the guardrails file is `architected`, the draft holds a `gate` ticket.
