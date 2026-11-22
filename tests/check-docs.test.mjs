@@ -83,6 +83,44 @@ okf_version: "0.2"
 # Decisions
 
 * [Persistence](persistence.md) - One Postgres database, one schema per domain.
+
+# Guardrails
+
+* [Guardrails](guardrails.md) - The gate command, where modules live, and what only the user may change.
+`,
+  "docs/architecture/guardrails.md": `---
+type: Guardrails
+title: Guardrails
+description: The gate command, where modules live, and what only the user may change.
+status: stable
+lifecycle: architected
+${STAMP}
+---
+
+# Gate
+
+\`pnpm check\`
+
+Type checking, linting and every test.
+
+# Layout
+
+\`src/<domain>/<module>/\`
+
+Other modules import a module only through its index file.
+
+# Protected
+
+- \`biome.json\`: the lint rules.
+- \`docs/architecture/guardrails.md\`
+
+# Banned markers
+
+- \`@ts-ignore\`
+
+# Review only
+
+None.
 `,
   "docs/architecture/persistence.md": `---
 type: Decision
@@ -98,6 +136,46 @@ One database keeps operations simple; a schema per domain keeps ownership visibl
   "docs/architecture/orders/index.md": `# Orders
 
 * [Refund policy](refund-policy.md) - Decides whether a refund request is accepted.
+* [Order lifecycle](order-lifecycle.md) - Owns an order's states.
+`,
+  "docs/architecture/orders/order-lifecycle.md": `---
+type: Module
+title: Order lifecycle
+description: Owns an order's states.
+status: stable
+lifecycle: architected
+${STAMP}
+---
+
+# Purpose
+
+Owns an order's states and the transitions between them.
+
+# Interface
+
+\`\`\`ts
+place(order: NewOrder): OrderId
+\`\`\`
+
+# Seam and dependencies
+
+**Seam:** \`place\`.
+
+| Dependency | Category | Adapters |
+| --- | --- | --- |
+| Order store | Local-substitutable | Production: Postgres. Tests: the in-memory store. |
+
+# Data
+
+Owns orders.
+
+# Rules owned
+
+None.
+
+# Left to implementation
+
+None.
 `,
   "docs/architecture/orders/refund-policy.md": `---
 type: Module
@@ -121,7 +199,11 @@ evaluate(request: RefundRequest): RefundDecision
 
 # Seam and dependencies
 
-- **Seam:** \`evaluate\`.
+**Seam:** \`evaluate\`.
+
+| Dependency | Category | Adapters |
+| --- | --- | --- |
+| [Order lifecycle](/orders/order-lifecycle.md) | In-process | None. |
 
 # Data
 
@@ -142,6 +224,9 @@ None.
 
 const SPEC = "docs/specs/orders/partial-refund.md";
 const MODULE = "docs/architecture/orders/refund-policy.md";
+const LIFECYCLE = "docs/architecture/orders/order-lifecycle.md";
+const GUARDRAILS = "docs/architecture/guardrails.md";
+const DEPENDENCY = "| [Order lifecycle](/orders/order-lifecycle.md) | In-process | None. |";
 
 // Writes VALID with the given edits applied and runs the script on it.
 // An edit is either new file content or a function from the old content to the new.
@@ -178,7 +263,7 @@ const replace = (from, to) => (content) => {
 test("accepts docs that follow both formats", () => {
   const { status, output } = run();
   assert.equal(status, 0, output);
-  assert.match(output, /OK \(1 specs, 2 rules, 1 modules, 1 decisions\)/);
+  assert.match(output, /OK \(1 specs, 2 rules, 2 modules, 1 decisions\)/);
 });
 
 test("has nothing to check in a project without docs", () => {
@@ -191,9 +276,9 @@ test("has nothing to check in a project without docs", () => {
 test("the example files in the FORMAT docs still pass", () => {
   // Guards the checker and the formats against drifting apart.
   const skills = join(dirname(SCRIPT), "..");
-  const block = (file, opening) => {
+  const block = (file, opening, after = "") => {
     const text = readFileSync(join(skills, file), "utf8");
-    const start = text.indexOf(opening);
+    const start = text.indexOf(opening, text.indexOf(after));
     assert.notEqual(start, -1, `${file} has no ${opening} block`);
     const fence = opening.match(/^`+/)[0];
     const from = start + opening.length + 1;
@@ -214,10 +299,7 @@ test("the example files in the FORMAT docs still pass", () => {
 * [Order cancellation](order-cancellation.md) - Customers can cancel an order before it ships.
 `,
     [MODULE]: block("to-architecture/FORMAT.md", "````markdown"),
-    "docs/architecture/orders/order-lifecycle.md": VALID[MODULE]
-      .replace(/\| `orders\.[\s\S]*`evaluate` \|\n/, "")
-      .replace("| Rule | Seam |\n| --- | --- |\n", "None.\n")
-      .replace("Decides whether a refund request is accepted.", "Owns an order's states."),
+    [GUARDRAILS]: block("to-architecture/FORMAT.md", "```markdown", "## Guardrails file"),
     "docs/architecture/orders/index.md": `# Orders
 
 * [Refund policy](refund-policy.md) - Decides whether a refund request is accepted and for how much.
@@ -304,6 +386,32 @@ test("module docs", () => {
     { "docs/architecture/billing/index.md": "# Billing\n", "docs/architecture/index.md": replace("# Decisions", "* [Billing](billing/) - Billing\n\n# Decisions") },
     /is not a domain under docs\/specs/,
   );
+});
+
+test("dependencies", () => {
+  fails({ [MODULE]: replace("**Seam:** `evaluate`.", "Tested at `evaluate`.") }, /has no "\*\*Seam:\*\*" line/);
+  fails({ [MODULE]: replace("| In-process | None. |", "| Internal | None. |") }, /dependency Order lifecycle: category must be/);
+  fails({ [MODULE]: replace("| In-process | None. |", "| In-process | |") }, /dependency Order lifecycle has no adapters/);
+  fails({ [MODULE]: replace(/\| Dependency[\s\S]*None\. \|\n/, "") }, /lists no dependencies/);
+  assert.equal(run({ [MODULE]: replace(/\| Dependency[\s\S]*None\. \|\n/, "No dependencies.\n") }).status, 0);
+  fails({ [MODULE]: replace(DEPENDENCY, `${DEPENDENCY}\n${DEPENDENCY}`) }, /dependency Order lifecycle is listed more than once/);
+  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/orders/refund-policy.md") }, /lists itself as a dependency/);
+  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/persistence.md") }, /links to something that is not a module doc/);
+  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/orders/nowhere.md") }, /points at nothing/);
+  fails({ [LIFECYCLE]: replace("status: stable", "status: deprecated") }, /dependency Order lifecycle is marked for removal/);
+});
+
+test("guardrails file", () => {
+  fails({ [GUARDRAILS]: null }, /guardrails\.md: is missing: once there is a module doc/);
+  fails({ [GUARDRAILS]: replace("type: Guardrails", "type: Decision") }, /type must be Guardrails/);
+  fails({ [GUARDRAILS]: replace("# Review only\n\nNone.\n", "") }, /missing section "# Review only"/);
+  fails({ [GUARDRAILS]: replace("`pnpm check`\n\n", "") }, /Gate: the first line must be the gate command/);
+  fails({ [GUARDRAILS]: replace("`src/<domain>/<module>/`", "`src/`") }, /Layout: the first line must be the path pattern/);
+  fails({ [GUARDRAILS]: replace("- `biome.json`: the lint rules.", "- biome.json") }, /Protected: "- biome\.json" must start with a path or glob in backticks/);
+  fails({ [GUARDRAILS]: replace("- `docs/architecture/guardrails.md`\n", "") }, /the guardrails protect themselves/);
+  fails({ [GUARDRAILS]: replace("- `@ts-ignore`", "- ts-ignore comments") }, /must start with the marker in backticks/);
+  fails({ [GUARDRAILS]: replace("# Review only\n\nNone.", "# Review only\n\nNothing yet.") }, /Review only must be a bullet list/);
+  fails({ "docs/architecture/index.md": replace(/# Guardrails\n\n.*\n/, "") }, /does not list guardrails\.md under "# Guardrails"/);
 });
 
 test("rule ownership", () => {

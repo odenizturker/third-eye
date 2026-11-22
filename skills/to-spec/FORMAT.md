@@ -95,7 +95,7 @@ Purpose, Actors, User stories, Rules and Out of scope always appear, in this ord
 - `snake_case`, no prefix, no number. Unique within the domain folder, across all its feature files.
 - A name describes the rule's **subject**, never its value: `refund_window`, not `refund_within_30_days`. When the value changes, the name stays true.
 - Names are permanent. A rule keeps its name when its behaviour changes and when it moves to another feature file in the same domain.
-- A rename happens only with the user's explicit approval, and it updates the spec, its user stories and the test titles that reference it in the same change.
+- A rename happens only with the user's explicit approval, and it updates the spec, its user stories, the test titles that reference it and the owning module's Rules owned table in the same change.
 
 ### Test references
 

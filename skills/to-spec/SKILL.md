@@ -65,11 +65,11 @@ Only after the user confirms:
 
 1. Create or update the spec files following FORMAT.md. When updating, edit rules in place, leave unchanged rules as they are, move retired rules to the Retired section and fix any user story that referenced a changed or retired rule.
 2. Set the frontmatter (`status`, `lifecycle`, `pending`, `generated`, `verified`) following the rules in FORMAT.md.
-3. For an approved rename, update the rule, every user story that references it, and every test title containing the old reference.
+3. For an approved rename, update the rule, every user story that references it, every test title containing the old reference, and the rule's row in its owning module's Rules owned table under `docs/architecture/`. In the module doc change the reference and nothing else: its `lifecycle` and frontmatter stay as they are, because the design did not change.
 4. Create or update the index files.
-5. Call the Skill tool with `check-docs` and run its `check` command. Fix every problem it reports in the files you wrote and run it again until those are gone. A problem in a file this skill does not own (an architecture doc that still names a renamed rule, for example) is not yours to fix: it goes in the report.
+5. Call the Skill tool with `check-docs` and run its `check` command. Fix every problem it reports in the files you wrote and run it again until those are gone. A problem in a file this skill does not own is not yours to fix: it goes in the report.
 
-Do not touch anything else: no tickets, architecture documents, decision files, glossary or code. The only code change this skill ever makes is renaming references in test titles after an approved rename.
+Do not touch anything else: no tickets, architecture documents, decision files, glossary or code. The only changes this skill ever makes outside `docs/specs/` follow an approved rename: the reference in test titles and in the owning module's Rules owned table.
 
 ### 5. Report
 

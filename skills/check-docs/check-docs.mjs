@@ -20,6 +20,8 @@ const USAGE = `Usage:
 
 const SPEC_SECTIONS = ["Purpose", "Actors", "User stories", "Rules", "Out of scope"];
 const MODULE_SECTIONS = ["Purpose", "Interface", "Seam and dependencies", "Data", "Rules owned", "Left to implementation"];
+const GUARDRAILS_SECTIONS = ["Gate", "Layout", "Protected", "Banned markers", "Review only"];
+const DEPENDENCY_CATEGORIES = ["in process", "local substitutable", "remote but owned", "true external"];
 const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "deprecated"];
 const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
@@ -440,17 +442,115 @@ function loadSpecs(specsRoot) {
 
 // ---------------------------------------------------------------- architecture
 
-function readModule(file, domain) {
+function tableCells(line) {
+  return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+}
+
+function isSeparatorCell(cell) {
+  return /^:?-+:?$/.test(cell);
+}
+
+function resolveLink(target, file, bundleRoot) {
+  const path = target.split("#")[0];
+  return path.startsWith("/") ? join(bundleRoot, path) : join(dirname(file), path);
+}
+
+function readDependencies(module, archRoot) {
+  const lines = section(module, "Seam and dependencies")?.lines;
+  if (!lines) return;
+  const file = module.file;
+  if (!lines.some((line) => line.includes("**Seam:**"))) {
+    problem(file, 'Seam and dependencies has no "**Seam:**" line saying where the module is tested');
+  }
+  let rows = 0;
+  for (const line of lines) {
+    if (!line.trim().startsWith("|")) continue;
+    const [dependency, category = "", adapters = ""] = tableCells(line);
+    if (dependency === "Dependency" || isSeparatorCell(dependency)) continue;
+    rows++;
+    const name = dependency.replace(/\[([^\]]*)\]\([^)]*\)/, "$1") || "(unnamed)";
+    if (!DEPENDENCY_CATEGORIES.includes(category.toLowerCase().replace(/-/g, " "))) {
+      problem(file, `dependency ${name}: category must be In-process, Local-substitutable, Remote but owned or True external, found "${category}"`);
+    }
+    if (!adapters) problem(file, `dependency ${name} has no adapters: name the production and test adapters, or write "None."`);
+    const link = /\[[^\]]*\]\(([^)\s]+)\)/.exec(dependency);
+    if (link) module.dependencies.push({ name, target: resolveLink(link[1], file, archRoot) });
+  }
+  if (rows === 0 && !lines.some((line) => line.trim() === "No dependencies.")) {
+    problem(file, 'Seam and dependencies lists no dependencies: add the dependency table, or the line "No dependencies."');
+  }
+}
+
+// A linked dependency is an allowed import edge, so it has to end at a module
+// that exists in the target state.
+function checkDependencies(modules) {
+  const byFile = new Map(modules.map((module) => [module.file, module]));
+  for (const module of modules) {
+    const seen = new Set();
+    for (const { name, target } of module.dependencies) {
+      const dependency = byFile.get(target);
+      if (seen.has(target)) problem(module.file, `dependency ${name} is listed more than once`);
+      seen.add(target);
+      if (target === module.file) {
+        problem(module.file, "lists itself as a dependency");
+      } else if (!dependency) {
+        problem(module.file, `dependency ${name} links to something that is not a module doc: only a link to a module's doc allows reaching it`);
+      } else if (dependency.frontmatter.status === "deprecated" && module.frontmatter.status !== "deprecated") {
+        problem(module.file, `dependency ${name} is marked for removal: the target state cannot depend on it`);
+      }
+    }
+  }
+}
+
+function readGuardrails(file) {
   const doc = readDoc(file);
-  const module = { ...doc, domain, owned: [] };
+  checkCommonFrontmatter(doc, { types: ["Guardrails"], lifecycles: ARCH_LIFECYCLES });
+  checkSections(doc, GUARDRAILS_SECTIONS);
+  const content = (title) => (section(doc, title)?.lines ?? []).filter((line) => line.trim());
+  const bullets = (title) => content(title).filter((line) => /^[*-] /.test(line));
+  const isCommand = (line) => /^`[^`]+`$/.test(line.trim());
+
+  const gate = content("Gate");
+  if (gate.length && !isCommand(gate[0])) {
+    problem(file, "Gate: the first line must be the gate command, alone on the line and in backticks");
+  }
+  const layout = content("Layout");
+  if (layout.length && !(isCommand(layout[0]) && layout[0].includes("<module>"))) {
+    problem(file, "Layout: the first line must be the path pattern for a module's code, alone on the line and in backticks, with <module> in it");
+  }
+  const protectedPaths = [];
+  for (const line of bullets("Protected")) {
+    const match = /^[*-] +`([^`]+)`/.exec(line);
+    if (match) protectedPaths.push(match[1]);
+    else problem(file, `Protected: "${line.trim()}" must start with a path or glob in backticks`);
+  }
+  if (section(doc, "Protected") && !protectedPaths.includes("docs/architecture/guardrails.md")) {
+    problem(file, "Protected must list `docs/architecture/guardrails.md`: the guardrails protect themselves");
+  }
+  for (const line of bullets("Banned markers")) {
+    if (!/^[*-] +`[^`]+`/.test(line)) problem(file, `Banned markers: "${line.trim()}" must start with the marker in backticks`);
+  }
+  for (const title of ["Banned markers", "Review only"]) {
+    const lines = content(title);
+    if (lines.length && bullets(title).length === 0 && lines.join("").trim() !== "None.") {
+      problem(file, `${title} must be a bullet list, or the single line "None."`);
+    }
+  }
+  return doc;
+}
+
+function readModule(file, domain, archRoot) {
+  const doc = readDoc(file);
+  const module = { ...doc, domain, owned: [], dependencies: [] };
   checkCommonFrontmatter(module, { types: ["Module"], lifecycles: ARCH_LIFECYCLES });
   checkSections(module, MODULE_SECTIONS);
+  readDependencies(module, archRoot);
 
   for (const line of section(module, "Rules owned")?.lines ?? []) {
     if (!line.trim().startsWith("|")) continue;
-    const cells = line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+    const cells = tableCells(line);
     const ref = cells[0].replace(/`/g, "");
-    if (ref === "Rule" || /^:?-+:?$/.test(ref)) continue;
+    if (ref === "Rule" || isSeparatorCell(ref)) continue;
     const match = RULE_REF.exec(ref);
     if (!match) {
       problem(file, `Rules owned: "${cells[0]}" is not a rule reference of the form <domain>.<rule_name>`);
@@ -472,7 +572,12 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
   const decisions = [];
   if (!existsSync(archRoot)) return { modules, decisions };
 
+  const guardrailsFile = join(archRoot, "guardrails.md");
+  const guardrails = existsSync(guardrailsFile) ? readGuardrails(guardrailsFile) : null;
+  if (guardrails) checkLinks(guardrails, archRoot);
+
   for (const file of listMarkdown(archRoot)) {
+    if (file === guardrailsFile) continue;
     const decision = readDoc(file);
     checkCommonFrontmatter(decision, { types: ["Decision"], lifecycles: ARCH_LIFECYCLES });
     if (!decision.prose.some((line) => line.trim())) problem(file, "has no body: say what was decided and why");
@@ -486,14 +591,20 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
       problem(join(archRoot, domain), `is not a domain under docs/specs/: domain folders use the same names, or "shared"`);
     }
     const dir = join(archRoot, domain);
-    const domainModules = listMarkdown(dir).map((file) => readModule(file, domain));
+    const domainModules = listMarkdown(dir).map((file) => readModule(file, domain, archRoot));
     for (const module of domainModules) checkLinks(module, archRoot);
     checkDomainIndexHasNoFrontmatter(checkIndexLists(join(dir, "index.md"), null, domainModules, archRoot));
     modules.push(...domainModules);
   }
 
+  checkDependencies(modules);
+  if (modules.length && !guardrails) {
+    problem(guardrailsFile, "is missing: once there is a module doc, the guardrails file says what the gate is and where modules live");
+  }
+
   checkRootIndex(archRoot, domains);
   checkIndexLists(join(archRoot, "index.md"), "Decisions", decisions, archRoot);
+  if (guardrails) checkIndexLists(join(archRoot, "index.md"), "Guardrails", [guardrails], archRoot);
   return { modules, decisions };
 }
 

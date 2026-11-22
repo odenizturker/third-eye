@@ -1,6 +1,6 @@
 ---
 name: to-architecture
-description: "Design the architecture for feature specs in draft (or for an architecture-only change): deep modules, interfaces, seams, dependencies and rule ownership, written as living target-state docs under docs/architecture/."
+description: "Design the architecture for feature specs in draft (or for an architecture-only change): deep modules, interfaces, seams, dependencies and rule ownership, plus the project's guardrails file, written as living target-state docs under docs/architecture/."
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ Division of labour:
 
 | Step | Decides | Never decides |
 | --- | --- | --- |
-| This skill | Modules, interfaces (types, invariants, ordering, errors), seams, dependencies and adapters, data ownership, rule ownership | Order of work, slicing |
+| This skill | Modules, interfaces (types, invariants, ordering, errors), seams, dependencies and adapters, data ownership, rule ownership, the gate command, where modules live, what is protected | Order of work, slicing, tool configuration, lint rules |
 | Ticket skill | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
 | Implementer | Everything behind an interface | Interfaces, seams, data ownership |
 
@@ -34,12 +34,13 @@ Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md
 
 ### 2. Gather
 
-1. Read the in-scope spec(s), `docs/specs/index.md` and the architecture docs of every domain the spec touches, plus `docs/architecture/index.md` and the decision files it lists.
+1. Read the in-scope spec(s), `docs/specs/index.md` and the architecture docs of every domain the spec touches, plus `docs/architecture/index.md`, the decision files it lists and `docs/architecture/guardrails.md` if it exists.
 2. If the spec has a `pending` map, those rules start the work. Otherwise every rule in the spec is in scope. In a deprecated spec (`status: deprecated`), every rule counts as retired: the feature was removed.
 3. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - how the in-scope rules are implemented today, if at all: which code owns them, where they are tested;
    - for every module doc with `lifecycle: implemented` in the touched domains, whether the code contradicts its interface, seam or rule ownership;
-   - candidates for duplication, modules that should merge, or a missing abstraction, across the touched domains and the specs and modules next to them.
+   - candidates for duplication, modules that should merge, or a missing abstraction, across the touched domains and the specs and modules next to them;
+   - if `docs/architecture/guardrails.md` does not exist: the stack, the commands that check the code today (type checking, linting, tests), where modules live in the code, and which files configure those checks and CI.
 
 Facts are yours to find, never the user's. Use sub-agents for any further lookups so the main context stays small, and the `research` skill for facts outside the repo (a third-party API, a library, a hosted service).
 
@@ -53,9 +54,12 @@ The tree covers, for the work in scope:
 - **Depth:** does each module put a lot of behaviour behind a small interface? Apply the deletion test.
 - **Interface:** types, invariants, ordering constraints, error modes.
 - **Seam:** where each rule's examples will be tested. Prefer existing seams and the highest seam possible.
-- **Dependencies:** the category of each dependency and the adapters it needs.
+- **Dependencies:** the category of each dependency and the adapters it needs, and which other modules each module may reach.
 - **Data:** which module owns which entities.
 - **Left to implementation:** what is deliberately delegated.
+- **Guardrails**, when `docs/architecture/guardrails.md` does not exist yet: the gate command, the layout pattern, the protected files and the banned markers. Review only starts as `None.`
+
+Do not design lint rules, import restrictions or coding conventions, and do not write tool configuration: those are built later, one at a time, from review findings. This skill only says which command is the gate, where modules live and what is protected.
 
 When there are genuinely different ways to shape something, lay out the two or three real alternatives in their own question, grounded in what the code does today, say what each trades off, and recommend one. When the fork is a module's interface, design it twice instead, following DESIGN-IT-TWICE.md from the `codebase-design` skill.
 
@@ -69,7 +73,7 @@ The session is done when nothing is left to decide. Do not write until the user 
 
 ### 4. Write
 
-Write or update the module docs, decision files and indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one module's Rules owned. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their module's Rules owned. A module that should no longer exist is marked for removal as described in FORMAT.md, not deleted.
+Write or update the module docs, decision files, guardrails file and indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one module's Rules owned. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their module's Rules owned. A module that should no longer exist is marked for removal as described in FORMAT.md, not deleted.
 
 ### 5. Check
 
@@ -85,7 +89,7 @@ Dispatch a fresh sub-agent with this prompt, filling in the paths:
 You are an experienced software engineer. You will cut implementation
 tickets from these documents and then implement them, without being able to
 talk to their author. Read: [SPEC PATHS], [MODULE DOC PATHS],
-[DECISION FILE PATHS]. You may read the code.
+[DECISION FILE PATHS], docs/architecture/guardrails.md. You may read the code.
 
 List only the questions you would still have to guess at before you could
 cut tickets and implement: places where a wrong guess about a module, an
@@ -106,7 +110,7 @@ Sort its questions into three piles:
 
 Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. Then, following FORMAT.md:
 
-- set `lifecycle: architected`, `generated` and `verified` on every module and decision file you created or changed;
+- set `lifecycle: architected`, `generated` and `verified` on every module, decision and guardrails file you created or changed;
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for the ticket skill;
 - update the indexes.
 
@@ -120,7 +124,7 @@ List the files written, the decisions made outside the feature, the contradictio
 
 ## Rules of thumb
 
-- Write only what the code cannot tell a reader: responsibility, contracts, seams, ownership, and reasons that would surprise. Never file paths, never function bodies.
+- Write only what the code cannot tell a reader: responsibility, contracts, seams, ownership, and reasons that would surprise. Never file paths, never function bodies: where modules live is said once, in the guardrails file's Layout.
 - Every module doc must survive a full rewrite of its implementation unchanged. If a sentence would not, it describes the implementation, not the architecture.
 - Mention a rejected alternative only when someone would otherwise propose it again.
 - Use the glossary's domain terms for names, and the `codebase-design` vocabulary for structure.
