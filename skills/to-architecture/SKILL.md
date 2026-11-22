@@ -67,13 +67,15 @@ Also put to the user, each as its own item:
 
 The session is done when nothing is left to decide. Do not write until the user confirms the shared understanding.
 
-### 4. Check rule coverage
+### 4. Write
 
-Build the coverage table for every touched domain: each non-retired rule → owning module → seam. Every rule must appear exactly once. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their module's Rules owned. Do not continue while any rule is unowned or owned twice; take the gap back to the user.
+Write or update the module docs, decision files and indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one module's Rules owned. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their module's Rules owned. A module that should no longer exist is marked for removal as described in FORMAT.md, not deleted.
 
-### 5. Write
+### 5. Check
 
-Write or update the module docs, decision files and indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. A module that should no longer exist is marked for removal as described in FORMAT.md, not deleted.
+Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
+
+A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
 
 ### 6. Builder check
 
@@ -102,11 +104,13 @@ Sort its questions into three piles:
 
 ### 7. Confirm and set state
 
-Show the user the files written and the coverage table, and ask for confirmation. Then, following FORMAT.md:
+Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. Then, following FORMAT.md:
 
 - set `lifecycle: architected`, `generated` and `verified` on every module and decision file you created or changed;
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for the ticket skill;
 - update the indexes.
+
+Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
 Do not touch spec content, tickets or code.
 
