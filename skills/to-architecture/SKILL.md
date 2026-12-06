@@ -83,13 +83,14 @@ A rule it reports as unowned or owned twice is a gap in the design, not a slip. 
 
 ### 6. Builder check
 
-Dispatch a fresh sub-agent with this prompt, filling in the paths:
+Dispatch a fresh sub-agent with this prompt, filling in the paths. The glossary is `GLOSSARY.md`, or the glossaries `GLOSSARY-MAP.md` points to. When the project has none, leave out its path and the paragraph about it:
 
 ```
 You are an experienced software engineer. You will cut implementation
 tickets from these documents and then implement them, without being able to
 talk to their author. Read: [SPEC PATHS], [MODULE DOC PATHS],
-[DECISION FILE PATHS], docs/architecture/guardrails.md. You may read the code.
+[DECISION FILE PATHS], docs/architecture/guardrails.md, [GLOSSARY PATHS].
+You may read the code.
 
 List only the questions you would still have to guess at before you could
 cut tickets and implement: places where a wrong guess about a module, an
@@ -98,6 +99,12 @@ anything the documents explicitly leave to implementation, and anything
 you could reasonably decide yourself behind an interface. For each question
 say why the answer matters. Rank by importance. If nothing important is
 left, say "nothing important left".
+
+Apart from the questions, list every name and term in the module docs that
+goes against the glossary: a word the glossary lists under _Avoid_, used
+for the concept it is listed under, or another word for a concept the
+glossary has a term for. Quote the line and name the glossary's term. If
+there is none, say "no glossary conflicts".
 ```
 
 Sort its questions into three piles:
@@ -105,6 +112,8 @@ Sort its questions into three piles:
 - **Already answered** by the conversation or the code: put the answer into the docs.
 - **Minor:** a sensible implementer could settle it behind an interface. Add it to the module's Left to implementation section.
 - **The user's:** only the user can answer it and it changes the design. Ask all of these in one message, most important first, and update the docs with the answers.
+
+A glossary conflict is not a question. Replace the word with the glossary's term, in the docs and in every name built from it, and run `check-docs` again. When the name was one the user had already agreed to, tell them what it became and why. When the glossary has no term that fits, the missing term is the user's to decide: ask.
 
 ### 7. Confirm and set state
 
@@ -120,7 +129,7 @@ Do not touch spec content, tickets or code.
 
 ### 8. Report
 
-List the files written, the decisions made outside the feature, the contradictions resolved, and the choices you made from the builder check's minor pile. The next step is `to-tickets`.
+List the files written, the decisions made outside the feature, the contradictions resolved, the names changed to follow the glossary, and the choices you made from the builder check's minor pile. The next step is `to-tickets`.
 
 ## Rules of thumb
 
