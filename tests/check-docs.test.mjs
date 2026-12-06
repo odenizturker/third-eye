@@ -154,12 +154,12 @@ Owns an order's states and the transitions between them.
 # Interface
 
 \`\`\`ts
-place(order: NewOrder): OrderId
+placeOrder(order: NewOrder): OrderId
 \`\`\`
 
 # Seam and dependencies
 
-**Seam:** \`place\`.
+**Seam:** \`placeOrder\`.
 
 | Dependency | Category | Adapters |
 | --- | --- | --- |
@@ -194,12 +194,12 @@ Owns every rule about refunds.
 
 \`\`\`ts
 # not a heading, and [not a link](nowhere.md)
-evaluate(request: RefundRequest): RefundDecision
+evaluateRefund(request: RefundRequest): RefundDecision
 \`\`\`
 
 # Seam and dependencies
 
-**Seam:** \`evaluate\`.
+**Seam:** \`evaluateRefund\`.
 
 | Dependency | Category | Adapters |
 | --- | --- | --- |
@@ -213,8 +213,8 @@ None.
 
 | Rule | Seam |
 | --- | --- |
-| \`orders.refund_window\` | \`evaluate\` |
-| \`orders.partial_refund_allowed\` | \`evaluate\` |
+| \`orders.refund_window\` | \`evaluateRefund\` |
+| \`orders.partial_refund_allowed\` | \`evaluateRefund\` |
 
 # Left to implementation
 
@@ -380,8 +380,8 @@ test("links and indexes", () => {
 test("module docs", () => {
   fails({ [MODULE]: replace("# Data\n\nNone.\n\n", "") }, /missing section "# Data"/);
   fails({ [MODULE]: replace("lifecycle: architected", "lifecycle: draft") }, /lifecycle must be one of architected, ticketed, implemented/);
-  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluate` |", "| `refund_window` | `evaluate` |") }, /not a rule reference of the form <domain>\.<rule_name>/);
-  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluate` |", "| `orders.refund_window` | |") }, /orders\.refund_window has no seam/);
+  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |", "| `refund_window` | `evaluateRefund` |") }, /not a rule reference of the form <domain>\.<rule_name>/);
+  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |", "| `orders.refund_window` | |") }, /orders\.refund_window has no seam/);
   fails({ "docs/architecture/persistence.md": replace("type: Decision", "type: Module") }, /type must be Decision/);
   fails(
     { "docs/architecture/billing/index.md": "# Billing\n", "docs/architecture/index.md": replace("# Decisions", "* [Billing](billing/) - Billing\n\n# Decisions") },
@@ -389,8 +389,21 @@ test("module docs", () => {
   );
 });
 
+test("operation names", () => {
+  fails({ [MODULE]: replace("evaluateRefund(request", "evaluate(request") }, /operation `evaluate` is a single word/);
+  fails({ [MODULE]: replace("evaluateRefund(request", "refunds(request") }, /operation `refunds` is a single word/);
+  fails({ [LIFECYCLE]: replace("placeOrder(order", "export async function place<T>(order") }, /operation `place` is a single word/);
+  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order", "place_order(order") }).status, 0);
+  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order", "placeOrder<T>(order") }).status, 0);
+  // Only a signature that starts a line is an operation: a member of a type is not.
+  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order: NewOrder): OrderId", "placeOrder(order: NewOrder): OrderId\n\ntype Listener = {\n  handle(order: NewOrder): void\n}") }).status, 0);
+  // A module marked for removal is not renamed first.
+  const removed = run({ [LIFECYCLE]: (content) => content.replace("status: stable", "status: deprecated").replace("placeOrder(order", "place(order") });
+  assert.doesNotMatch(removed.output, /is a single word/);
+});
+
 test("dependencies", () => {
-  fails({ [MODULE]: replace("**Seam:** `evaluate`.", "Tested at `evaluate`.") }, /has no "\*\*Seam:\*\*" line/);
+  fails({ [MODULE]: replace("**Seam:** `evaluateRefund`.", "Tested at `evaluateRefund`.") }, /has no "\*\*Seam:\*\*" line/);
   fails({ [MODULE]: replace("| In-process | None. |", "| Internal | None. |") }, /dependency Order lifecycle: category must be/);
   fails({ [MODULE]: replace("| In-process | None. |", "| In-process | |") }, /dependency Order lifecycle has no adapters/);
   fails({ [MODULE]: replace(/\| Dependency[\s\S]*None\. \|\n/, "") }, /lists no dependencies/);
@@ -416,7 +429,7 @@ test("guardrails file", () => {
 });
 
 test("rule ownership", () => {
-  const unowned = replace("| `orders.partial_refund_allowed` | `evaluate` |\n", "");
+  const unowned = replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", "");
   fails({ [MODULE]: unowned }, /rule orders\.partial_refund_allowed is owned by no module/);
   fails({ [MODULE]: replace("orders.partial_refund_allowed", "orders.no_such_rule") }, /there is no rule orders\.no_such_rule/);
   fails({ [MODULE]: replace("orders.partial_refund_allowed", "orders.gift_card_refund") }, /orders\.gift_card_refund is retired/);
@@ -432,14 +445,14 @@ test("rule ownership", () => {
 test("a draft spec's new rules wait for architecture, unless the spec is in scope", () => {
   const edits = {
     [SPEC]: replace("lifecycle: architected", "lifecycle: draft"),
-    [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluate` |\n", ""),
+    [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", ""),
   };
   assert.equal(run(edits).status, 0);
   fails(edits, /rule orders\.partial_refund_allowed is owned by no module/, ["check", "--in-scope", SPEC]);
 
   // A changed rule was owned before the change, so it stays owned while the spec is draft.
   fails(
-    { ...edits, [MODULE]: replace("| `orders.refund_window` | `evaluate` |\n", "") },
+    { ...edits, [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |\n", "") },
     /rule orders\.refund_window is owned by no module/,
   );
 });
@@ -449,9 +462,9 @@ test("a deprecated module does not count as an owner", () => {
 });
 
 test("coverage prints the rule to module to seam table", () => {
-  const { status, output } = run({ [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluate` |\n", "") }, ["coverage", "orders"]);
+  const { status, output } = run({ [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", "") }, ["coverage", "orders"]);
   assert.equal(status, 0, output);
-  assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluate \|/);
+  assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund \|/);
   assert.match(output, /\| `orders\.partial_refund_allowed` \| UNOWNED \| - \|/);
 });
 
@@ -544,7 +557,7 @@ test("a ticket only closes rules that need work", () => {
 
 test("a deprecated spec's rules are all closed as retired", () => {
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: architected\n");
-  const unowned = replace(/\| Rule \| Seam \|[\s\S]*`evaluate` \|\n/, "None.\n");
+  const unowned = replace(/\| Rule \| Seam \|[\s\S]*`evaluateRefund` \|\n/, "None.\n");
   assert.equal(runTickets({ [SPEC]: deprecated, [MODULE]: unowned }).status, 0);
   ticketsFail(
     { [SPEC]: deprecated, [MODULE]: unowned, [REFUND]: replace(", orders.partial_refund_allowed", "") },

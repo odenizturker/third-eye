@@ -50,7 +50,7 @@ Owns every rule about whether, and how much, money goes back to a customer for a
 # Interface
 
 ```ts
-evaluate(request: RefundRequest): RefundDecision
+evaluateRefund(request: RefundRequest): RefundDecision
 
 type RefundRequest = { orderId: OrderId; items: OrderItemId[]; requestedAt: Instant }
 type RefundDecision =
@@ -58,13 +58,13 @@ type RefundDecision =
   | { kind: "rejected"; reason: "refund_period_expired" | "not_delivered" | "already_refunded" }
 ```
 
-- Pure decision: `evaluate` never moves money and never writes state. Executing the refund is the caller's job.
+- Pure decision: `evaluateRefund` never moves money and never writes state. Executing the refund is the caller's job.
 - Items already refunded are rejected as a whole request, never partially accepted.
 - Never throws for a business outcome; every business outcome is a `RefundDecision`.
 
 # Seam and dependencies
 
-**Seam:** `evaluate`. All refund rules are tested here.
+**Seam:** `evaluateRefund`. All refund rules are tested here.
 
 | Dependency | Category | Adapters |
 | --- | --- | --- |
@@ -78,8 +78,8 @@ Owns no entities. Reads orders and refunds owned by [order lifecycle](/orders/or
 
 | Rule | Seam |
 | --- | --- |
-| `orders.refund_window` | `evaluate` |
-| `orders.partial_refund_allowed` | `evaluate` |
+| `orders.refund_window` | `evaluateRefund` |
+| `orders.partial_refund_allowed` | `evaluateRefund` |
 
 # Left to implementation
 
@@ -92,7 +92,7 @@ Owns no entities. Reads orders and refunds owned by [order lifecycle](/orders/or
 All six sections appear, in this order. A section with nothing to say holds a single line, `None.`
 
 - **Purpose:** the module's responsibility in one or two sentences, plus what callers are spared. If the reason the module exists would surprise a reader of the code, say it here in one or two sentences.
-- **Interface:** the external interface only. Types and signatures in the project's language, followed by every fact a caller must know: invariants, ordering constraints, error modes, performance expectations. No internal functions, no bodies.
+- **Interface:** the external interface only. Types and signatures in the project's language, followed by every fact a caller must know: invariants, ordering constraints, error modes, performance expectations. No internal functions, no bodies. Every name follows the Naming section of the `codebase-design` skill: an operation is a verb and its object, never a bare noun or a bare verb.
 - **Seam and dependencies:** a `**Seam:**` line saying where the module is tested, then the dependency table: one row per dependency, with its category from the `codebase-design` skill and its adapters (production and test). A dependency on another module is a link to that module's doc; anything else (a database, a clock, a third-party service) is named in plain text. The linked rows are the complete list of modules this one may reach: a module that is not linked here must not be imported. A module with no dependencies holds the line `No dependencies.` instead of the table.
 - **Data:** the entities the module owns, at a logical level (names, key fields, relationships). Entities owned elsewhere are linked, not described. No table definitions or migrations.
 - **Rules owned:** every rule this module owns, as `<domain>.<rule_name>`, with the seam its examples are tested at. Every rule in `docs/specs/` that is not retired and not in a deprecated spec is owned by exactly one module.

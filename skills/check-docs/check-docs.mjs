@@ -549,12 +549,40 @@ function readGuardrails(file) {
   return doc;
 }
 
+// The naming rule of the codebase-design skill asks for a verb and its object.
+// A script cannot tell a verb from a noun, but a name of one word is always a
+// bare verb or a bare noun. Only a signature that starts a line and opens with
+// its name is read; anything else in the code block is left alone.
+const SIGNATURE = /^(?:(?:export|declare|async|function)\s+)*([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\(/;
+const SEVERAL_WORDS = /[a-z0-9][A-Z]|[A-Za-z0-9]_[A-Za-z0-9]/;
+
+function checkOperationNames(module) {
+  if (module.frontmatter?.status === "deprecated") return;
+  let fence = null;
+  for (const line of section(module, "Interface")?.raw ?? []) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (!fence) {
+      if (marker) fence = marker[1];
+      continue;
+    }
+    if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && line.trim() === marker[1]) {
+      fence = null;
+      continue;
+    }
+    const name = SIGNATURE.exec(line)?.[1];
+    if (name && !SEVERAL_WORDS.test(name)) {
+      problem(module.file, `Interface: operation \`${name}\` is a single word: name it with a verb and what it acts on or answers, as the naming rule of the codebase-design skill says`);
+    }
+  }
+}
+
 function readModule(file, domain, archRoot) {
   const doc = readDoc(file);
   const module = { ...doc, domain, owned: [], dependencies: [] };
   checkCommonFrontmatter(module, { types: ["Module"], lifecycles: ARCH_LIFECYCLES });
   checkSections(module, MODULE_SECTIONS);
   readDependencies(module, archRoot);
+  checkOperationNames(module);
 
   for (const line of section(module, "Rules owned")?.lines ?? []) {
     if (!line.trim().startsWith("|")) continue;

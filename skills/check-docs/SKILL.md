@@ -1,6 +1,6 @@
 ---
 name: check-docs
-description: "Check docs/specs, docs/architecture and ticket drafts against their formats with a script: rule ownership, rule names, module dependencies, the guardrails file, frontmatter, sections, links, indexes, and that every rule needing work is closed by exactly one ticket. Use after writing or editing a spec, module doc, decision file, guardrails file or ticket, or when another skill needs the rule coverage table."
+description: "Check docs/specs, docs/architecture and ticket drafts against their formats with a script: rule ownership, rule names, operation names, module dependencies, the guardrails file, frontmatter, sections, links, indexes, and that every rule needing work is closed by exactly one ticket. Use after writing or editing a spec, module doc, decision file, guardrails file or ticket, or when another skill needs the rule coverage table."
 ---
 
 Check the docs by running the script, never by reading them and judging. The script gives the same answer every time, and that answer is the one that counts.
@@ -25,13 +25,14 @@ Add `--root <dir>` when the project root is not the current directory.
 - **Rule ownership:** every rule is owned by exactly one module's Rules owned table; no table names a rule that is retired, belongs to a deprecated spec or does not exist. New rules of a spec still in `draft` are allowed to be unowned, because architecture has not seen them yet.
 - **Rules:** names are snake_case, unique within a domain and never reuse a retired name; every rule has a statement and at least one `situation → outcome` example, and appears in at least one user story.
 - **Dependencies:** every module doc has a `**Seam:**` line and either a dependency table or the line `No dependencies.`; every row has a known category and its adapters; a linked dependency ends at a module doc that is not itself, not listed twice and not marked for removal.
+- **Operation names:** no operation in a module doc's Interface section is named with a single word, because the naming rule of the `codebase-design` skill asks for a verb and its object. Only signatures that start a line and open with the name are read, and a module marked for removal is left alone.
 - **Guardrails:** the file exists once there is a module doc; Gate and Layout open with their command and path pattern in backticks; Protected lists paths in backticks, the guardrails file among them.
 - **Tickets** (the `tickets` command only): a ticket closes rules or has a kind and a subject, never both; every rule it closes exists and needs work; no rule is closed by two tickets; blockers exist and form no cycle; a ticket file has no body; an `architected` guardrails file has a `gate` ticket.
 - **Frontmatter:** the required keys, and the allowed values of `type`, `status`, `lifecycle` and `pending`.
 - **Sections:** all present, in order, none empty, none the format does not have.
 - **Links and indexes:** every link points at a file that exists; every doc is listed in its folder's index with the description from its frontmatter.
 
-It does not check whether a rule is right, whether an interface is good or whether a sentence belongs in the doc. Those stay with you and the user.
+It does not check whether a rule is right, whether an interface is good, whether a name of several words is a verb and its object, or whether a sentence belongs in the doc. Those stay with you and the user.
 
 ## When it reports problems
 
