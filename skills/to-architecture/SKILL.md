@@ -35,8 +35,9 @@ Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md
 ### 2. Gather
 
 1. Read the in-scope spec(s), `docs/specs/index.md` and the architecture docs of every domain the spec touches, plus `docs/architecture/index.md`, the decision files it lists and `docs/architecture/guardrails.md` if it exists.
-2. If the spec has a `pending` map, those rules start the work. Otherwise every rule in the spec is in scope. In a deprecated spec (`status: deprecated`), every rule counts as retired: the feature was removed.
-3. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
+2. Read `GLOSSARY.md` (or `GLOSSARY-MAP.md` and the glossaries it points to), if it exists. It is where the names in the design come from. Never create or edit the glossary; that is `grill-with-docs`'s job. A term the design needs and the glossary lacks goes to the user as a question in step 3.
+3. If the spec has a `pending` map, those rules start the work. Otherwise every rule in the spec is in scope. In a deprecated spec (`status: deprecated`), every rule counts as retired: the feature was removed.
+4. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - how the in-scope rules are implemented today, if at all: which code owns them, where they are tested;
    - for every module doc with `lifecycle: implemented` in the touched domains, whether the code contradicts its interface, seam or rule ownership;
    - candidates for duplication, modules that should merge, or a missing abstraction, across the touched domains and the specs and modules next to them;
@@ -83,7 +84,7 @@ A rule it reports as unowned or owned twice is a gap in the design, not a slip. 
 
 ### 6. Builder check
 
-Dispatch a fresh sub-agent with this prompt, filling in the paths. The glossary is `GLOSSARY.md`, or the glossaries `GLOSSARY-MAP.md` points to. When the project has none, leave out its path and the paragraph about it:
+Dispatch a fresh sub-agent with this prompt, filling in the paths, those of the glossary from step 2 among them. When the project has no glossary, leave out its path and the paragraph about it:
 
 ```
 You are an experienced software engineer. You will cut implementation
@@ -136,4 +137,4 @@ List the files written, the decisions made outside the feature, the contradictio
 - Write only what the code cannot tell a reader: responsibility, contracts, seams, ownership, and reasons that would surprise. Never file paths, never function bodies: where modules live is said once, in the guardrails file's Layout.
 - Every module doc must survive a full rewrite of its implementation unchanged. If a sentence would not, it describes the implementation, not the architecture.
 - Mention a rejected alternative only when someone would otherwise propose it again.
-- Use the glossary's domain terms for names, the `codebase-design` naming rule for every operation, field and parameter of an interface, and the `codebase-design` vocabulary for structure.
+- Use the glossary's domain terms for names, and never a word it lists under _Avoid_ for the concept you are naming. Use the `codebase-design` naming rule for every operation, field and parameter of an interface, and the `codebase-design` vocabulary for structure.
