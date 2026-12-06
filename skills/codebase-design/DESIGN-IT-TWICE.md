@@ -17,7 +17,7 @@ Show this to the user, then go straight on to step 2: they read while the sub-ag
 
 ## 2. Spawn the designers
 
-Spawn three or more sub-agents in parallel, each with a fresh context window. Give each the same technical brief (the rules and their examples, the relevant code paths, neighbouring module docs, the dependency categories, the [SKILL.md](SKILL.md) vocabulary and the `GLOSSARY.md` terms) and a different design constraint:
+Spawn three or more sub-agents in parallel, each with a fresh context window. Give each the same technical brief (the rules and their examples, the relevant code paths, neighbouring module docs, the dependency categories, the [SKILL.md](SKILL.md) vocabulary and naming rule, and the `GLOSSARY.md` terms) and a different design constraint:
 
 - **Designer 1:** minimise the interface: one to three entry points, maximum leverage per entry point.
 - **Designer 2:** maximise flexibility: support many use cases and extension.

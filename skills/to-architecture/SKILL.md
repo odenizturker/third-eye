@@ -127,4 +127,4 @@ List the files written, the decisions made outside the feature, the contradictio
 - Write only what the code cannot tell a reader: responsibility, contracts, seams, ownership, and reasons that would surprise. Never file paths, never function bodies: where modules live is said once, in the guardrails file's Layout.
 - Every module doc must survive a full rewrite of its implementation unchanged. If a sentence would not, it describes the implementation, not the architecture.
 - Mention a rejected alternative only when someone would otherwise propose it again.
-- Use the glossary's domain terms for names, and the `codebase-design` vocabulary for structure.
+- Use the glossary's domain terms for names, the `codebase-design` naming rule for every operation, field and parameter of an interface, and the `codebase-design` vocabulary for structure.

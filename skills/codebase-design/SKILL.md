@@ -47,6 +47,20 @@ When shaping an interface, ask:
 - **One adapter means a hypothetical seam; two adapters mean a real one.** Do not introduce a seam unless something actually varies across it, typically a production adapter and a test adapter.
 - **Highest seam, fewest seams.** Prefer an existing seam to a new one, and the highest seam that still runs fast. The ideal number of seams for a feature is one.
 
+## Naming
+
+A name in an interface is read far more often than it is written, and mostly away from its module: at a call site, in a search result, in a ticket. Name every operation, type, field and parameter of an interface so that it explains itself there. The rule covers what a module doc's Interface section declares. Names behind the interface are the implementer's.
+
+- **An operation is a verb and its object:** what it does, and what it acts on or answers. `cancelOrder`, `getRefundTotal`, `rateDriver`. Never a bare noun (`refunds`) and never a bare verb (`cancel`, `rate`, `update`).
+- **The object is always named,** also when it is the module's own name: `OrderLifecycle.cancelOrder`, not `OrderLifecycle.cancel`. The name has to stand without its module.
+- **The object is a glossary term** wherever the glossary has one.
+- **A read says that it reads.** `get` answers one thing, `list` an open-ended collection and `count` a number of things. A yes/no answer is a question: `isOrderRefundable`, `hasOpenOrders`, `canCancelOrder`. A project may add read verbs of its own.
+- **One verb, one meaning.** A verb means the same thing wherever a project uses it: if `get` changes nothing in one module, it changes nothing in any.
+- **A field or parameter is a noun that says what it holds** without its surroundings: `deliveredAt`, not `at`; `customerId`, not `id`.
+- **A yes/no value reads as a question:** `isLocked`, not `locked`.
+
+Casing follows the project's language. `check-docs` reports an operation whose name is a single word; whether a name of several words is a verb and its object is for you and the user to judge.
+
 ## Designing for testability
 
 1. **Accept dependencies, don't create them.**
