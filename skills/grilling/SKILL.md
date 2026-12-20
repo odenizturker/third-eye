@@ -7,21 +7,33 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-Format a round like so:
+Format each question like so, with `---` between questions:
 
 ```
-❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **Q1** - **<title>**: <what is undecided and why it matters, 1–2 lines> (<source>)
+- <option> → <consequence>
+- <option> → <consequence>
 
-➡️ <your recommended answer>
+➡️ <recommendation>, because <reason>. Cost: <cost>.
 
 ---
 
-❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
+❓ **Q2** - **<title>**: <what is undecided and why it matters, 1–2 lines>
 
-➡️ <your recommended answer>
+➡️ <recommendation>, because <reason>.
 ```
 
-Word each question so "yes" accepts your recommended answer.
+Q2 shows the parts that are optional:
+
+- `<source>` is where the question comes from: a file, a spec rule, something the user said, a research finding. Leave it out when there is none; never invent one.
+- List options only when there are real alternatives. A plain yes/no decision has none.
+- Leave `Cost` out when the recommendation has none.
+
+Keep each question short. The user can ask "why?" about any question: say so once, in the first round. A "why?" settles nothing, so answer it and put the question again.
+
+If your recommendation adds a decision the question didn't ask, make it its own question: in this round if it stands alone, in a later round if it depends on this one's answer.
+
+Take "yes" to a question's number as accepting its recommendation.
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
@@ -37,4 +49,4 @@ The session is done when the frontier is empty: every branch of the design tree 
 
 ---
 
-_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`), adding the route to `research`. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). The round format here is shorter (options with their consequences, a reasoned recommendation and its cost), and the route to `research` is added. Used under the MIT License: see [LICENSE](./LICENSE)._
