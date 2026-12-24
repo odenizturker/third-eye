@@ -1,12 +1,22 @@
 ---
 name: grill-with-docs
-description: A relentless interview to sharpen a plan or design, which also creates docs (glossary and decision files) as we go.
+description: A relentless interview to sharpen a plan or design, which also creates docs (glossary, milestones and decision files) as we go, and has four reviewers check the decisions before you confirm them.
 disable-model-invocation: true
 ---
 
 Call the Skill tool with `grilling` and run its interview. As you go, build the project's domain model and write it down the moment terms and decisions crystallise: see **Domain modeling** below.
 
-Updating `GLOSSARY.md` and writing agreed decision files during the session is part of the interview, not acting on it: do those as you go.
+Updating `GLOSSARY.md` and `docs/milestones.md` and writing agreed decision files during the session is part of the interview, not acting on it: do those as you go.
+
+## Milestones
+
+Read `docs/milestones.md` before the first round. The interview needs to know what the current milestone delivers, so that it asks only what matters for it. If the file does not exist, make the milestones part of the first round: propose them from what the user has said and what the repo shows, and write the file once they are agreed. Use the format in [MILESTONES-FORMAT.md](./MILESTONES-FORMAT.md).
+
+When a new feature comes up, place it in a milestone before going into its details. Only the current milestone's features are worked out in detail.
+
+## Closing review
+
+When the frontier is empty and the session settled how the system behaves, don't ask for confirmation yet: run the closing review in [REVIEW.md](./REVIEW.md) first. Four reviewers check the decisions for scope, simplicity, consistency and missing pieces. The confirmation at its end is the last one before the specs: `to-spec` writes from it without asking again.
 
 ## Domain modeling
 
@@ -20,6 +30,7 @@ Most repos have a single context:
 /
 ├── GLOSSARY.md
 ├── docs/
+│   ├── milestones.md
 │   └── architecture/
 │       ├── index.md
 │       ├── event-sourced-orders.md
@@ -33,6 +44,7 @@ If a `GLOSSARY-MAP.md` exists at the root, the repo has multiple contexts. The m
 /
 ├── GLOSSARY-MAP.md
 ├── docs/
+│   ├── milestones.md
 │   └── architecture/                 ← system-wide decisions
 ├── src/
 │   ├── ordering/
@@ -79,4 +91,4 @@ If any of the three is missing, skip the decision file. A decision that concerns
 
 ---
 
-_Credit: this skill is by [Matt Pocock](https://github.com/mattpocock), from [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). Upstream, `grill-with-docs` delegates to his [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) and [`domain-modeling`](https://github.com/mattpocock/skills/tree/main/skills/engineering/domain-modeling) skills; here it delegates to this repo's `grilling` skill and inlines `domain-modeling`, with small wording changes so it reads as one skill. Decisions are written as decision files under `docs/architecture/` instead of ADRs under `docs/adr/`, so `DECISION-FORMAT.md` is adapted from his `ADR-FORMAT.md`. `GLOSSARY-FORMAT.md` is copied verbatim. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: this skill is by [Matt Pocock](https://github.com/mattpocock), from [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). Upstream, `grill-with-docs` delegates to his [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) and [`domain-modeling`](https://github.com/mattpocock/skills/tree/main/skills/engineering/domain-modeling) skills; here it delegates to this repo's `grilling` skill and inlines `domain-modeling`, with small wording changes so it reads as one skill. The milestones file and the closing review are added. Decisions are written as decision files under `docs/architecture/` instead of ADRs under `docs/adr/`, so `DECISION-FORMAT.md` is adapted from his `ADR-FORMAT.md`. `GLOSSARY-FORMAT.md` is copied verbatim. Used under the MIT License: see [LICENSE](./LICENSE)._

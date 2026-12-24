@@ -16,7 +16,7 @@ docs/specs/
     └── invoice-correction.md
 ```
 
-- **Domain folders** are named after glossary concepts, in kebab-case. A new domain folder is only created after the user approves it.
+- **Domain folders** are named after glossary concepts, in kebab-case. A new domain folder is only created after the user approves it, in the closing summary of the grilling session or when asked.
 - **Feature files** are named after the feature, in kebab-case. One feature per file.
 
 ## Spec file
@@ -115,11 +115,11 @@ Inside specs, rules are referred to by their bare name. The domain qualifier is 
 | `title` | Feature name, human-readable |
 | `description` | One sentence. Repeated in the domain index |
 | `tags` | Optional, short list |
-| `status` | OKF meaning. `stable` once the user has confirmed the spec; `deprecated` when the feature is removed. Never `draft`, because this skill only writes after confirmation |
+| `status` | OKF meaning. `stable` once the user has confirmed the decisions it records; `deprecated` when the feature is removed. Never `draft`, because this skill only writes after confirmation |
 | `lifecycle` | Workflow state. See below |
 | `pending` | Change queue for downstream skills. See below. Omitted when empty |
 | `generated` | `{ by: to-spec/<model-id>, at: <ISO 8601> }`, updated on every write |
-| `verified` | A one-element list with the user's confirmation: `{ by: "human:<id>", at: <ISO 8601> }`. Replaced on every write, never appended. Use the user's git `user.email` as the id if they have not given one |
+| `verified` | A one-element list with the user's confirmation of the decisions the spec records: `{ by: "human:<id>", at: <ISO 8601> }`. Replaced on every write, never appended. Use the user's git `user.email` as the id if they have not given one |
 
 ### `lifecycle`
 

@@ -37,6 +37,15 @@ Take "yes" to a question's number as accepting its recommendation.
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
+## Ask little
+
+The user should be able to answer most questions with "yes". Aim for the fewest questions that still leave nothing to guess:
+
+- Work out the likely answer first, from `docs/milestones.md` if it exists, the project's documents and the earlier answers. Recommend that. Never recommend something they show the user would refuse.
+- A decision they already settle is not a question. Settle it, and list it when you close.
+- Something the current milestone doesn't need is not a question either. Put it on a **left for later** list and show that list once, when you close. The exception is something the user explicitly asked for: postponing that is their decision, so ask.
+- When you are really not sure what to recommend, say so and why. Don't hide it behind a confident recommendation: the doubt comes back later as a bigger problem.
+
 ## Facts are yours, decisions are the user's
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. When the fact lives outside the working directory (third-party documentation, an API's limits, what a library or service supports), call the Skill tool with `research` instead. Don't block on either: a running lookup is an unsettled prerequisite, so only the questions downstream of it wait for the report; ask the rest of the frontier now.
@@ -45,8 +54,8 @@ The _decisions_ are the user's: put each to them and wait.
 
 ## Done
 
-The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed. Show what you settled without asking, one line each with its reason, and the left for later list. Do not act on it until the user confirms you have reached a shared understanding.
 
 ---
 
-_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). The round format here is shorter (options with their consequences, a reasoned recommendation and its cost), and the routes to `research` and `discuss` are added. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). The round format here is shorter (options with their consequences, a reasoned recommendation and its cost), and the routes to `research` and `discuss` and the "Ask little" section are added. Used under the MIT License: see [LICENSE](./LICENSE)._
