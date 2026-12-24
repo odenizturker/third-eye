@@ -112,7 +112,7 @@ Sort its questions into three piles:
 
 - **Already answered** by the conversation or the code: put the answer into the docs.
 - **Minor:** a sensible implementer could settle it behind an interface. Add it to the module's Left to implementation section.
-- **The user's:** only the user can answer it and it changes the design. Ask all of these in one message, most important first, and update the docs with the answers.
+- **The user's:** only the user can answer it and it changes the design. Ask all of these in one round, most important first (call the Skill tool with `discuss`), and update the docs with the answers.
 
 A glossary conflict is not a question. Replace the word with the glossary's term, in the docs and in every name built from it, and run `check-docs` again. When the name was one the user had already agreed to, tell them what it became and why. When the glossary has no term that fits, the missing term is the user's to decide: ask.
 
