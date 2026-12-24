@@ -15,6 +15,8 @@ flowchart TD
     grill -.->|always| grilling([grilling])
     spec -.->|decisions left gaps| grilling
     arch -.->|always| grilling
+    grilling -.->|every round| discuss([discuss])
+    arch -.->|builder check questions| discuss
     grilling -.->|fact outside the repo| research([research])
     arch -.->|fact outside the repo| research
     arch -.->|always| design([codebase-design])
@@ -25,7 +27,7 @@ flowchart TD
     tickets -.->|before publishing| check
 
     classDef helper stroke-dasharray: 4 4
-    class grilling,research,design,twice,check helper
+    class grilling,discuss,research,design,twice,check helper
 ```
 
 ## Skills
@@ -44,6 +46,7 @@ too):
 | Skill                                              | What it does                                                                                                                                                                                                                                                             |
 |----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [grilling](skills/grilling/SKILL.md)               | The interview itself: rounds of numbered questions, each with a recommended answer, until every branch of the design tree is resolved. Used by `grill-with-docs`, `to-spec` and `to-architecture`.                                                                       |
+| [discuss](skills/discuss/SKILL.md)                 | Opens a copy of the session in the background where you talk a round of questions through. Only the answers you approve, with their reasons, come back to the main session; the copy is then removed. Used by `grilling` and `to-architecture`. |
 | [codebase-design](skills/codebase-design/SKILL.md) | The deep-module vocabulary, the design rules and the naming rule for interfaces, plus "design it twice": parallel sub-agents that design an interface several ways before you choose.                                                                                                                        |
 | [research](skills/research/SKILL.md)               | Answers a question about something outside the repo from primary sources, in a background agent, and saves the cited findings under `docs/research/`.                                                                                                                    |
 | [check-docs](skills/check-docs/SKILL.md)           | A script that checks `docs/specs/`, `docs/architecture/` and ticket drafts against their formats: rule ownership, rule names, operation names, module dependencies, the guardrails file, frontmatter, sections, links and indexes. Used by `to-spec`, `to-architecture` and `to-tickets`. |
@@ -85,16 +88,23 @@ ln -s "$PWD/skills/grill-with-docs" ~/.claude/skills/grill-with-docs
 Use `~/.claude/skills/` for every project, or `<project>/.claude/skills/` for one project. Copy the folder (`cp -R`)
 instead for a fixed snapshot.
 
+## Discussion sessions
+
+`discuss` needs Node and a local Claude Code session. The discussion session runs on the same computer, so keep it
+awake; with Remote Control you can also open the session from its link on your phone or in a browser. Where no
+discussion session can be opened (a cloud session, another agent), the questions are asked in the main session.
+
 ## Testing
 
-`check-docs` is the one skill with code in it. Its tests need Node and nothing else:
+`check-docs` and `discuss` have code in them. Their tests need Node and nothing else:
 
 ```sh
 node --test "tests/*.test.mjs"
 ```
 
-One of them runs the checker over the example files in the `FORMAT.md` docs, so a format and its checker cannot drift
-apart unnoticed. When you change a format, change `skills/check-docs/check-docs.mjs` in the same commit.
+One of the `check-docs` tests runs the checker over the example files in the `FORMAT.md` docs, so a format and its
+checker cannot drift apart unnoticed. When you change a format, change `skills/check-docs/check-docs.mjs` in the same
+commit.
 
 ## Releasing
 

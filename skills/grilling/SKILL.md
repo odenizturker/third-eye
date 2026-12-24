@@ -5,7 +5,7 @@ description: Grill the user relentlessly about a plan, decision or design, in ro
 
 Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Put the round to the user with the Skill tool and `discuss`, which opens a separate session to talk it through and brings back only the approved answers. Then wait for the user's answers before the next round.
 
 Format each question like so, with `---` between questions:
 
@@ -49,4 +49,4 @@ The session is done when the frontier is empty: every branch of the design tree 
 
 ---
 
-_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). The round format here is shorter (options with their consequences, a reasoned recommendation and its cost), and the route to `research` is added. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`grilling`](https://github.com/mattpocock/skills/tree/main/skills/productivity/grilling) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). The round format here is shorter (options with their consequences, a reasoned recommendation and its cost), and the routes to `research` and `discuss` are added. Used under the MIT License: see [LICENSE](./LICENSE)._
