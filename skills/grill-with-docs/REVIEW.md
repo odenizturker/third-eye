@@ -10,7 +10,7 @@ The reviewers have not seen the conversation, so gather what was settled into on
 - what the user explicitly asked for, marked **asked for**;
 - what was left for later.
 
-Write only what was settled. Don't fill a hole you notice while writing: leave it visible, finding it is the reviewers' job. The list goes into the prompts and nowhere else: don't create a file for it.
+Write only what was settled. Don't fill a hole you notice while writing: leave it visible, finding it is the reviewers' job. The list goes into the prompts and nowhere else: don't write it to the repository. If it is too long to repeat in four prompts, write it to a temporary file outside the repository and give its path in place of the list.
 
 ## 2. Dispatch the reviewers
 
