@@ -16,7 +16,7 @@ The exact shape of every file this skill writes is in [FORMAT.md](FORMAT.md). Re
 
 ## Preconditions
 
-- The conversation must contain resolved decisions. If there was no grilling session in this conversation, do not write anything: tell the user to run `grill-with-docs` first.
+- The conversation must contain resolved decisions. If there was no grilling session in this conversation, do not write anything: tell the user to run `grill-with-docs` first. If there was one but the user never confirmed its closing summary, finish it first.
 - Read `GLOSSARY.md` (or `GLOSSARY-MAP.md` and the glossaries it points to) and the decision files listed in `docs/architecture/index.md`, if they exist. Use glossary terms everywhere. Never create or edit the glossary; that is `grill-with-docs`'s job.
 
 ## Process
@@ -46,23 +46,20 @@ For every `changed`, retired or renamed rule, search the test suite for its refe
 
 Find the **gaps**: behaviour the conversation did not settle (an example with no agreed outcome, an edge case nobody decided, an ambiguous term). Facts you can look up (existing specs, code, glossary) are yours to find; never ask the user for them. Decisions are the user's.
 
-### 3. Present one round
+### 3. Settle what is new
 
-Send a single message containing:
+The confirmation that closed the grilling session is the approval to write. Don't present the rules again and don't ask for another confirmation.
 
-- Each file to write: its path, whether it is created or updated, and its `lifecycle` transition.
-- Each rule: its class, its name and its one-sentence statement. For `conflicting` and `changed` rules, show the current text next to the new text.
-- New domain folders and rule renames, each as an item needing approval.
-- The tests that reference each `changed`, retired or renamed rule.
-- A warning for every spec whose `lifecycle` is `architected` or `ticketed`: work based on it is in flight, these rules changed, and existing tickets may be out of date. Tickets are not touched by this skill.
+Stop only when writing needs a decision the user has not made:
 
-Then put the gaps to the user as one round of the `grilling` skill (call the Skill tool with `grilling`). Write the message above first: the session that discusses the gaps sees only what is already said.
+- a `conflicting` rule: show the current text next to the new text;
+- a gap;
+- a rename;
+- a domain folder the closing summary did not name.
 
-Then wait. If the user defers a gap, leave that rule out of the spec entirely and say explicitly which rules were left out. Ask another round only if the answers open new gaps.
+Put all of these to the user as one round of the `grilling` skill (call the Skill tool with `grilling`), then wait. If the user defers a gap, leave that rule out of the spec entirely. Ask another round only if the answers open new gaps. If there is nothing to decide, go straight on.
 
 ### 4. Write
-
-Only after the user confirms:
 
 1. Create or update the spec files following FORMAT.md. When updating, edit rules in place, leave unchanged rules as they are, move retired rules to the Retired section and fix any user story that referenced a changed or retired rule.
 2. Set the frontmatter (`status`, `lifecycle`, `pending`, `generated`, `verified`) following the rules in FORMAT.md.
@@ -74,7 +71,15 @@ Do not touch anything else: no tickets, architecture documents, decision files, 
 
 ### 5. Report
 
-List the files written, the rules left out because of deferred gaps, the tests the user should revisit, and any problem `check-docs` still reports in a file this skill does not own. The next step for every spec now in `draft` is an architecture session.
+Keep it short; the user has already approved the decisions and does not need to read the specs. List:
+
+- the files written, with the number of new, changed and retired rules in each;
+- the rules left out because of deferred gaps;
+- the tests that reference a `changed`, retired or renamed rule, to revisit;
+- a warning for every spec whose `lifecycle` was `architected` or `ticketed`: work based on it is in flight, and existing tickets may be out of date. Tickets are not touched by this skill;
+- any problem `check-docs` still reports in a file this skill does not own.
+
+The next step for every spec now in `draft` is an architecture session.
 
 ## Rules of thumb
 
@@ -82,3 +87,4 @@ List the files written, the rules left out because of deferred gaps, the tests t
 - Technical-content test: would this sentence still be true if the implementation were rewritten from scratch? If not, it does not belong in a spec.
 - Examples must be concrete enough to become test cases as written.
 - There is no "open questions" section. Gaps are asked, never written down.
+- What was left for later stays in `docs/milestones.md`. A spec's Out of scope section is for what the user refused or excluded from the feature itself.

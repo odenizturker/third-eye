@@ -13,7 +13,8 @@ flowchart TD
     survey[improve-codebase-architecture] -->|candidate picked| arch
 
     grill -.->|always| grilling([grilling])
-    spec -.->|decisions left gaps| grilling
+    grill -.->|before you confirm| review(["grill-with-docs:<br/>four reviewers"])
+    spec -.->|a new decision is needed| grilling
     arch -.->|always| grilling
     grilling -.->|every round| discuss([discuss])
     arch -.->|builder check questions| discuss
@@ -27,15 +28,15 @@ flowchart TD
     tickets -.->|before publishing| check
 
     classDef helper stroke-dasharray: 4 4
-    class grilling,discuss,research,design,twice,check helper
+    class grilling,review,discuss,research,design,twice,check helper
 ```
 
 ## Skills
 
 | Skill                                                                          | What it does                                                                                                                                                                                                                                                                                                             |
 |--------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [grill-with-docs](skills/grill-with-docs/SKILL.md)                             | Interviews you about a plan or design in rounds until you share one understanding, writing the agreed terms to `GLOSSARY.md` and hard system-wide decisions to `docs/architecture/` as it goes.                                                                                                                          |
-| [to-spec](skills/to-spec/SKILL.md)                                             | Turns the decisions from a grilling session into feature specs under `docs/specs/<domain>/`: business rules with concrete examples and user stories, no technical decisions. Creates new specs or updates existing ones in place.                                                                                        |
+| [grill-with-docs](skills/grill-with-docs/SKILL.md)                             | Interviews you about a plan or design in rounds until you share one understanding, writing the agreed terms to `GLOSSARY.md`, what gets delivered when to `docs/milestones.md` and hard system-wide decisions to `docs/architecture/` as it goes. Before you confirm, four reviewers check the decisions for scope, simplicity, consistency and missing pieces.                                                                                                                          |
+| [to-spec](skills/to-spec/SKILL.md)                                             | Turns the decisions from a grilling session into feature specs under `docs/specs/<domain>/`: business rules with concrete examples and user stories, no technical decisions. Creates new specs or updates existing ones in place, and asks only when a new decision is needed.                                                                                        |
 | [to-architecture](skills/to-architecture/SKILL.md)                             | Designs the architecture for draft or deprecated specs, or for an architecture-only change: deep modules, interfaces, seams, dependencies and rule ownership, plus the guardrails file (the gate command, where modules live, what only you may change), written as living target-state docs under `docs/architecture/`. |
 | [to-tickets](skills/to-tickets/SKILL.md)                                       | Cuts tickets from the gap between the architecture docs and the code: vertical slices that each close whole spec rules and declare what blocks them, published as GitHub issues or as files under `docs/tickets/`. A ticket carries no implementation detail.                                                            |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Surveys the codebase for deepening opportunities and presents them as a visual HTML report. The candidate you pick goes on to an architecture-only `to-architecture` session.                                                                                                                                            |
