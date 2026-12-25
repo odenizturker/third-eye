@@ -67,9 +67,13 @@ Put all of these to the user as one round of the `grilling` skill (call the Skil
 4. Create or update the index files.
 5. Call the Skill tool with `check-docs` and run its `check` command. Fix every problem it reports in the files you wrote and run it again until those are gone. A problem in a file this skill does not own is not yours to fix: it goes in the report.
 
-Do not touch anything else: no tickets, architecture documents, decision files, glossary or code. The only changes this skill ever makes outside `docs/specs/` follow an approved rename: the reference in test titles and in the owning module's Rules owned table.
+Do not touch anything else: no tickets, architecture documents, decision files, glossary or code, except what the spec review in step 5 changes with the user's answers. The only changes this skill ever makes outside `docs/specs/` follow an approved rename: the reference in test titles and in the owning module's Rules owned table.
 
-### 5. Report
+### 5. Review the whole bundle
+
+Run the spec review in [SPEC-REVIEW.md](SPEC-REVIEW.md), every time this skill has written: one reviewer per spec domain, across all domains, looks for contradictions between the specs and for situations an architect would have to guess at. Specs written in different sessions drift apart, and a new rule often breaks an older one in a domain this session never opened. The user settles what the review finds before anything is architected.
+
+### 6. Report
 
 Keep it short; the user has already approved the decisions and does not need to read the specs. List:
 
@@ -78,6 +82,7 @@ Keep it short; the user has already approved the decisions and does not need to 
 - the tests that reference a `changed`, retired or renamed rule, to revisit;
 - a warning for every spec whose `lifecycle` was `architected` or `ticketed`: work based on it is in flight, and existing tickets may be out of date. Tickets are not touched by this skill;
 - any problem `check-docs` still reports in a file this skill does not own.
+- what the spec review changed, and in which files.
 
 The next step for every spec now in `draft` is an architecture session.
 
