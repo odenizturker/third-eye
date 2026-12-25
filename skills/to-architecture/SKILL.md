@@ -10,7 +10,7 @@ Decide the **shape** of the system for a feature: which modules own which rules,
 
 Three artifacts, three roles:
 
-- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content, except for the fixes the user approves in the spec review.
+- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content.
 - **Architecture docs** (`docs/architecture/`) hold the **target state**: how the system should be shaped, at contract level. They are never versioned and never deleted when work ships; they always hold the latest decision.
 - **The code** is the **current state**. The gap between the architecture docs and the code is what `to-tickets` turns into tickets.
 
@@ -25,10 +25,6 @@ Division of labour:
 Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md](FORMAT.md) before writing.
 
 ## Process
-
-### 0. Review the specs, once
-
-Before the first feature is architected (`docs/architecture/` has no module doc yet), and whenever the user asks, run the spec review in [SPEC-REVIEW.md](SPEC-REVIEW.md): one reviewer per spec domain looks for contradictions between the specs and for situations an architect would have to guess at, and the user settles them before any design starts. Skip it in later sessions.
 
 ### 1. Choose the scope
 
@@ -130,7 +126,7 @@ Show the user the files written and the coverage table for every touched domain,
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch spec content, tickets or code. The spec review of step 0 is the only exception.
+Do not touch spec content, tickets or code.
 
 ### 8. Report
 

@@ -2,11 +2,13 @@
 
 The closing review of `grill-with-docs` sees the decisions of one session. Specs written in different sessions can
 still contradict each other, or leave a situation that spans domains without an outcome: a term used with two meanings,
-an account state one domain forgets, two rules that decide the same case differently. These only show once all the
-specs exist, and an architect who meets one has to guess or stop. This review finds them first.
+an account state one domain forgets, two rules that decide the same case differently. A new spec can also break an
+older one in a domain the session never looked at. An architect who meets one of these has to guess or stop. This
+review finds them while the decisions are still fresh.
 
-It runs **once**, before the first feature is architected (when `docs/architecture/` has no module doc yet), and again
-only when the user asks. It costs one agent per domain, so do not run it before every feature.
+It runs after every write, over **every** domain, not only those the session touched: the point is to catch what the
+new rules break elsewhere. It costs one agent per domain; correctness is worth more than the tokens here. It runs
+**once** per session: the fixes it leads to are not reviewed again.
 
 ## 1. Dispatch the reviewers
 
@@ -97,14 +99,15 @@ the Skill tool with `discuss` or `grilling`). Drop LATER ideas unless the user a
 
 ## 3. Apply
 
-The review is the one place this skill changes spec content, and only with the user's answers:
+Apply only what the user approved, or did not object to:
 
 1. Write every approved change to one list in a temporary file outside the repository, grouped by domain, each with
    its target `file#rule` and the wording. Decisions that touch several domains go first, with every file they touch.
 2. Dispatch one sub-agent per domain, in parallel, each editing only its own spec files from the list, following
    `to-spec`'s FORMAT.md (rule names kept, a new rule on a story's `Rules:` line, removed rules to Retired,
    `generated`, `verified` and `pending` as an update requires).
-3. Update the glossary, the milestones' left-for-later list and any design drift list yourself.
-4. Run `check-docs`'s `check` command until it prints `OK`, and tell the user what changed.
+3. Update the glossary, the milestones' left-for-later list and any design drift list yourself. This is the one place
+   `to-spec` edits the glossary, and only with the user's answers.
+4. Run `check-docs`'s `check` command until it prints `OK`.
 
-Then go on with step 1 of the architecture process.
+Then go on with the report, listing what the review changed.
