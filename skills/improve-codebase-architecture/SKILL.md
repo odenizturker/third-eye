@@ -61,7 +61,7 @@ Do NOT propose interfaces: designing them is `to-architecture`'s job. After the 
 
 ### 3. Hand over
 
-When the user picks a candidate, tell them to run `/to-architecture` in this same session, naming the candidate. The report and this exploration are then in context as its starting point; its own steps (gathering, grilling, the builder check) still run in full.
+When the user picks a candidate, tell them to run `/to-architecture` in this same session, naming the candidate. The report and this exploration are then in context as its starting point; its own steps (gathering, grilling, the review) still run in full.
 
 ---
 
