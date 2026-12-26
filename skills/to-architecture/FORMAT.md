@@ -129,6 +129,8 @@ A decision file is one to three paragraphs: the context, the decision, and why. 
 
 A decision that concerns a single module goes into that module's Purpose, not into a decision file.
 
+The libraries every module uses are one decision file, `libraries.md`, written in the session that writes the guardrails file and extended when later work needs another. They pass the three gates by nature: no module's interface hides them, so changing one touches every module. It names each library, what it is used for, and why it was picked over the real alternative.
+
 ## Guardrails file
 
 `docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, where a module's code lives, and what only the user may change.

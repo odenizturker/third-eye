@@ -18,7 +18,7 @@ Division of labour:
 
 | Step | Decides | Never decides |
 | --- | --- | --- |
-| This skill | Modules, interfaces (types, invariants, ordering, errors), seams, dependencies and adapters, data ownership, rule ownership, the gate command, where modules live, what is protected | Order of work, slicing, tool configuration, lint rules |
+| This skill | Modules, interfaces (types, invariants, ordering, errors), seams, dependencies and adapters, data ownership, rule ownership, the libraries every module uses, the gate command, where modules live, what is protected | Order of work, slicing, tool configuration, lint rules |
 | `to-tickets` | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
 | Implementer | Everything behind an interface | Interfaces, seams, data ownership |
 
@@ -41,7 +41,7 @@ Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md
    - how the in-scope rules are implemented today, if at all: which code owns them, where they are tested;
    - for every module doc with `lifecycle: implemented` in the touched domains, whether the code contradicts its interface, seam or rule ownership;
    - candidates for duplication, modules that should merge, or a missing abstraction, across the touched domains and the specs and modules next to them;
-   - if `docs/architecture/guardrails.md` does not exist: the stack, the commands that check the code today (type checking, linting, tests), where modules live in the code, and which files configure those checks and CI.
+   - if `docs/architecture/guardrails.md` does not exist: the stack and the libraries the code already uses throughout, the commands that check the code today (type checking, linting, tests), where modules live in the code, and which files configure those checks and CI.
 
 Facts are yours to find, never the user's. Use sub-agents for any further lookups so the main context stays small, and the `research` skill for facts outside the repo (a third-party API, a library, a hosted service).
 
@@ -59,8 +59,9 @@ The tree covers, for the work in scope:
 - **Data:** which module owns which entities.
 - **Left to implementation:** what is deliberately delegated.
 - **Guardrails**, when `docs/architecture/guardrails.md` does not exist yet: the gate command, the layout pattern, the protected files and the banned markers. Review only starts as `None.`
+- **Libraries**, when `docs/architecture/guardrails.md` does not exist yet, or when the work needs one that no decision file names: the libraries every module will use and no module's interface can hide, such as the server framework, data access and migrations, the schemas shared across a network boundary, the test runners, the linter and the app's navigation. Left out, the first ticket picks them by guessing, and changing one later touches every module. They go into one decision file. A library used behind a single module's interface stays the implementer's.
 
-Do not design lint rules, import restrictions or coding conventions, and do not write tool configuration: those are built later, one at a time, from review findings. This skill only says which command is the gate, where modules live and what is protected.
+Do not design lint rules, import restrictions or coding conventions, and do not write tool configuration: those are built later, one at a time, from review findings. This skill only says which libraries every module uses, which command is the gate, where modules live and what is protected.
 
 When there are genuinely different ways to shape something, lay out the two or three real alternatives in their own question, grounded in what the code does today, say what each trades off, and recommend one. When the fork is a module's interface, design it twice instead, following DESIGN-IT-TWICE.md from the `codebase-design` skill.
 
