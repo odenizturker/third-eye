@@ -32,8 +32,8 @@ Everything an implementer needs follows from the rules a ticket closes:
 The same for every ticket, so it is written here once and never on a ticket:
 
 - For every rule the ticket closes, each example in the spec has a test at the seam named in Rules owned, titled
-  `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples. A pointer (an example whose outcome is
-  only `see [<spec>](...)`, see to-spec's FORMAT.md) is not counted: it is tested with the rule it points to.
+  `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples that state this feature's outcome. A
+  pointer (`situation → see [<spec>](...)`, see to-spec's FORMAT.md) is tested with the rule it points to.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
 - For a ticket that closes no rule, the code matches its subject doc.
 - The gate command exits 0.

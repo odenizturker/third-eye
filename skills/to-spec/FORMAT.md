@@ -90,9 +90,10 @@ Purpose, Actors, User stories, Rules and Out of scope always appear, in this ord
 - A rule is a level-2 heading with its name, a single-sentence statement, and a bullet list of examples in the form `situation → outcome`.
 - Examples are concrete: real numbers, real dates, real states. Each example should be usable as a test case as written. Include the boundary cases that were decided (the 30th and the 31st day, not just "within 30 days").
 - A rule that depends on behaviour owned by another domain links to that domain's spec instead of restating it. Links are bundle-relative: `/orders/order-cancellation.md`.
-- An example whose outcome is only such a link (`A gift card pays part of the order → see [gift cards](/payments/gift-cards.md)`)
-  is a **pointer**, not a test case: the behaviour belongs to the linked spec and is tested there. The linked spec states
-  that outcome in one of its own rules; when it does not, write it there instead of the pointer. A pointer needs no test.
+- An example states what this feature does in that situation: `A gift card covers 30 € of a 50 € order → the other
+  20 € is charged to the card`. When what happens is another feature's behaviour, the example is a **pointer** to its
+  spec: `The gift card has expired → see [gift cards](/payments/gift-cards.md)`. The linked spec states that outcome in a
+  rule of its own, and it is tested with that rule.
 - No technical content: no modules, tables, endpoints, file paths or code.
 
 ### Rule names
