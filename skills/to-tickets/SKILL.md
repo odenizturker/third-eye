@@ -19,7 +19,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 ### 1. Choose the scope
 
 - If the user named a feature, domain or doc, take it.
-- Otherwise take everything with `lifecycle: architected`: specs (deprecated ones included) and architecture docs. List them and let the user narrow the set.
+- Otherwise take everything with `lifecycle: architected`: specs (deprecated ones included) and architecture docs. List them in the order `check-docs`'s `order` command prints, marking those it lists as ready to ticket, and let the user narrow the set.
 - A spec that is still `draft` is not ready: tell the user to run `to-architecture` on it first.
 
 ### 2. Gather
@@ -51,6 +51,8 @@ Break the work into **tracer-bullet** tickets.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
 
 Give each ticket its **blocking edges**: the tickets that must be done before it can start. Add an edge only when the blocker genuinely gates the work; a ticket with no blockers can start immediately.
+
+A spec's `needs` reach across features: when a spec in scope needs one whose tickets are still open, a slice that uses what those tickets build is blocked by them. A needed spec that has no tickets and is not `implemented` is a gap in the order: tell the user before cutting slices that depend on it.
 
 **Wide refactors are the exception to vertical slicing.** A wide refactor is one mechanical change (rename a column, retype a shared symbol) whose blast radius fans across the whole codebase, so no vertical slice can land with the gate passing. Sequence it as expand–contract, each step an `architecture` ticket. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, the gate passing batch to batch because the old form still exists. Finally contract: delete the old form, in a ticket blocked by every migrate batch.
 

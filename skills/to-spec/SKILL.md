@@ -62,7 +62,7 @@ Put all of these to the user as one round of the `grilling` skill (call the Skil
 ### 4. Write
 
 1. Create or update the spec files following FORMAT.md. When updating, edit rules in place, leave unchanged rules as they are, move retired rules to the Retired section and fix any user story that referenced a changed or retired rule.
-2. Set the frontmatter (`status`, `lifecycle`, `pending`, `generated`, `verified`) following the rules in FORMAT.md.
+2. Set the frontmatter (`status`, `lifecycle`, `pending`, `needs`, `generated`, `verified`) following the rules in FORMAT.md. For `needs`, read `docs/specs/index.md` and the domain indexes, and list only the specs this one's rules cannot work without.
 3. For an approved rename, update the rule, every user story that references it, every test title containing the old reference, and the rule's row in its owning module's Rules owned table under `docs/architecture/`. In the module doc change the reference and nothing else: its `lifecycle` and frontmatter stay as they are, because the design did not change.
 4. Create or update the index files.
 5. Call the Skill tool with `check-docs` and run its `check` command. Fix every problem it reports in the files you wrote and run it again until those are gone. A problem in a file this skill does not own is not yours to fix: it goes in the report.
@@ -77,7 +77,7 @@ Run the spec review in [SPEC-REVIEW.md](SPEC-REVIEW.md), every time this skill h
 
 Keep it short; the user has already approved the decisions and does not need to read the specs. List:
 
-- the files written, with the number of new, changed and retired rules in each;
+- the files written, with the number of new, changed and retired rules in each, and the `needs` of each;
 - the rules left out because of deferred gaps;
 - the tests that reference a `changed`, retired or renamed rule, to revisit;
 - a warning for every spec whose `lifecycle` was `architected` or `ticketed`: work based on it is in flight, and existing tickets may be out of date. Tickets are not touched by this skill;

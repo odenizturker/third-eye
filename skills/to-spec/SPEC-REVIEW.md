@@ -30,7 +30,7 @@ design notes only to see whether they already settle a question you found.
 
 Your domain: [DOMAIN, and the files it owns if it is split]
 
-You have two roles.
+You have three roles.
 
 CONSISTENCY. Do the specs of your domain contradict each other, a spec of
 another domain, a glossary term or a decision file? Look especially where
@@ -68,7 +68,7 @@ The user wants few questions and proposals they can simply say yes to. So:
 Report, most important first:
 
 FINDING: <the rule or subject>
-Kind: <contradiction | gap>
+Kind: <contradiction | gap | need>
 Problem: <what goes wrong, in one or two sentences>
 Source: <file#rule_name quotes that show it>
 Proposal: <the exact rule or example, as it should read>
@@ -76,6 +76,13 @@ Settled by: <the document or rule that already answers this, or "user">
 Confidence: <sure | not sure, because ...>
 
 LATER: <idea>, because <reason>
+
+NEEDS. Each spec lists in its frontmatter's `needs` the specs whose data or
+behaviour it cannot be built or tested without (see FORMAT.md in the
+to-spec skill). For each spec of your domain: is a spec missing from its
+needs, one written later included? Is a listed need only a mention, which
+the feature could be built without? A wrong need reorders the whole build.
+Report each as a finding of kind "need", with the rule that shows it.
 
 If there is nothing worth reporting, say "nothing important". That is a
 good result, not a failure.
@@ -105,7 +112,7 @@ Apply only what the user approved, or did not object to:
    its target `file#rule` and the wording. Decisions that touch several domains go first, with every file they touch.
 2. Dispatch one sub-agent per domain, in parallel, each editing only its own spec files from the list, following
    `to-spec`'s FORMAT.md (rule names kept, a new rule on a story's `Rules:` line, removed rules to Retired,
-   `generated`, `verified` and `pending` as an update requires).
+   `generated`, `verified` and `pending` as an update requires; a change to `needs` alone changes nothing else).
 3. Update the glossary, the milestones' left-for-later list and any design drift list yourself. This is the one place
    `to-spec` edits the glossary, and only with the user's answers.
 4. Run `check-docs`'s `check` command until it prints `OK`.

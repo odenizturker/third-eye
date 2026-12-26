@@ -28,9 +28,12 @@ Call the Skill tool with `codebase-design` before designing, and read [FORMAT.md
 
 ### 1. Choose the scope
 
-- If the user named a feature, domain or module, take it.
-- Otherwise, list the specs with `lifecycle: draft` (with their `pending` rules) and those with `lifecycle: deprecated`, and ask which to take. Default: one feature per session, to stay in the smart zone. Take several only if the user asks and they are small.
+- If a spec has no `needs` (it was written before specs had them), fill them in first, as described below.
+- If the user named a feature, domain or module, take it. If it needs a spec that is still `draft`, say so: its design would have to guess at that spec's modules.
+- Otherwise, run `check-docs`'s `order` command and offer the specs it lists as ready to architect, with their `pending` rules. Ask which to take: which of them comes first is a matter of value, and the user's call. Default: one feature per session, to stay in the smart zone. Take several only if the user asks and they are small.
 - The skill can also run with no spec change at all, for an architecture-only change ("merge these two modules", "introduce a port for payments"). Then start from the named domain or module.
+
+**Filling in `needs`.** Dispatch one sub-agent per spec domain, in parallel, each with a fresh context window. Each reads `docs/specs/index.md`, every domain index, FORMAT.md of the `to-spec` skill and the specs of its domain, opening other specs only to settle a doubt, and returns for every spec of its domain the specs it needs, each with the rule that shows it and one line why. Write them into the specs' frontmatter, changing nothing else, and run `check-docs`'s `order` command. Then put the graph to the user as one round of the `grilling` skill: show the order, and ask about every cycle it reports and every need a sub-agent was unsure of. Write the answers and run `order` again until it prints the order.
 
 ### 2. Gather
 
@@ -127,7 +130,7 @@ Show the user the files written and the coverage table for every touched domain,
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch spec content, tickets or code.
+Do not touch spec content, tickets or code. The only spec frontmatter this skill writes is `lifecycle`, and `needs` when it fills them in.
 
 ### 8. Report
 
