@@ -1,6 +1,6 @@
 ---
 name: discuss
-description: Put questions to the user in a separate discussion session, so that only the approved answers, with their reasons, come back to this one. Use whenever a skill has decisions for the user (grilling rounds, builder check questions), or when the user wants to talk a question through without filling this session.
+description: Put questions to the user in a separate discussion session, so that only the approved answers, with their reasons, come back to this one. Use whenever a skill has decisions for the user (grilling rounds, review questions), or when the user wants to talk a question through without filling this session.
 ---
 
 Open a **discussion session**: a background copy of this conversation, where the user talks the questions through with an agent that already knows the context. This session keeps its questions and the approved answers, never the discussion.
