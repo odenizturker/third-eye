@@ -90,6 +90,10 @@ Purpose, Actors, User stories, Rules and Out of scope always appear, in this ord
 - A rule is a level-2 heading with its name, a single-sentence statement, and a bullet list of examples in the form `situation → outcome`.
 - Examples are concrete: real numbers, real dates, real states. Each example should be usable as a test case as written. Include the boundary cases that were decided (the 30th and the 31st day, not just "within 30 days").
 - A rule that depends on behaviour owned by another domain links to that domain's spec instead of restating it. Links are bundle-relative: `/orders/order-cancellation.md`.
+- An example states what this feature does in that situation: `A gift card covers 30 € of a 50 € order → the other
+  20 € is charged to the card`. When what happens is another feature's behaviour, the example is a **pointer** to its
+  spec: `The gift card has expired → see [gift cards](/payments/gift-cards.md)`. The linked spec states that outcome in a
+  rule of its own, and it is tested with that rule.
 - No technical content: no modules, tables, endpoints, file paths or code.
 
 ### Rule names
@@ -145,7 +149,8 @@ Inside specs, rules are referred to by their bare name. The domain qualifier is 
 
 A map from rule name to `new`, `changed` or `retired`. It tells downstream skills which rules to handle, since specs keep no history. The skill that sets `lifecycle: implemented` clears it.
 
-- If the spec was created and has never left `draft` (no `pending` key), every rule is still new: keep it without `pending`.
+- If no tickets were ever cut from the spec (no `pending` key, and `lifecycle` is `draft` or `architected`), every rule is
+  still new: keep it without `pending`. Writing `pending` there would hide every rule it leaves out from `to-tickets`.
 - Otherwise, merge into the existing entries:
 
 | Existing | This change | Result |
@@ -165,10 +170,15 @@ The specs whose data or behaviour this feature cannot be built or tested without
 stops spec needs the place data spec. Together, the specs' `needs` are the project's build order: `check-docs`'s
 `order` command prints it, and `to-architecture` and `to-tickets` take work from it.
 
-- A need is a dependency, not a mention. A link in an example ("see guest access") is a need only when this feature's
-  rules cannot work until that one exists. Listing mentions turns the graph into one big cycle.
-- A need goes one way. If two specs seem to need each other, one of the two needs is a mention, or a spec holds two
-  features and is split.
+- A need is a dependency, not a mention. Decide from the rules' statements, the sentence under each heading: when a
+  statement uses another spec's data or behaviour ("both sides of a block are left out", "in the traveler's local time"),
+  that spec is a need. When it appears only in an example or a pointer, it is a mention. Listing mentions turns the
+  graph into one big cycle; leaving out a spec that a statement uses builds a feature before what it rests on.
+- The same holds for the specs nearly every feature touches (blocking, account deletion, settings, language, dates and
+  numbers): each spec that uses one in a statement needs it, and no other.
+- A need goes one way. If two specs' statements use each other, keep the need of the spec that offers or uses the
+  other's thing (the settings that let a traveler choose a language need the language spec), and treat the other
+  side as a mention. If neither side can be built without the other, a spec holds two features and is split.
 - Only what is still in use is needed: never a deprecated spec, never the spec itself.
 - Write `needs` on every spec you create or update. A spec written earlier may need the new one: the spec review finds
   it.
