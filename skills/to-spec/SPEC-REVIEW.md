@@ -81,7 +81,10 @@ NEEDS. Each spec lists in its frontmatter's `needs` the specs whose data or
 behaviour it cannot be built or tested without (see FORMAT.md in the
 to-spec skill). For each spec of your domain: is a spec missing from its
 needs, one written later included? Is a listed need only a mention, which
-the feature could be built without? A wrong need reorders the whole build.
+the feature could be built without? A need comes from a rule's statement,
+never from an example or a pointer alone. A wrong need reorders the whole
+build. Also report a pointer (an example whose outcome is only "see [spec]")
+whose linked spec does not state that outcome in a rule of its own.
 Report each as a finding of kind "need", with the rule that shows it.
 
 If there is nothing worth reporting, say "nothing important". That is a
