@@ -5,16 +5,19 @@
 // No dependencies: Node's standard library only.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 const USAGE = `Usage:
   check-docs.mjs check [--root <dir>] [--in-scope <spec-file>]...
   check-docs.mjs coverage [--root <dir>] [<domain>...]
   check-docs.mjs tickets <dir> [--root <dir>] [--in-scope <spec-file>]...
+  check-docs.mjs order [--root <dir>]
 
   check      Report every broken format rule. Exits 1 if there is any.
   coverage   Print the rule -> module -> seam table, for the given domains or all of them.
   tickets    Check a directory of ticket files against the docs. Exits 1 on any problem.
+  order      Print the specs in build order, from their needs, and which are ready to
+             architect and to ticket. Exits 1 if the needs are broken or form a cycle.
 
   --root      Project root holding docs/. Default: the current directory.
   --in-scope  With check: a spec being architected right now. Its rules must all
@@ -35,12 +38,13 @@ const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal"];
 const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
 const RULE_REF = /^([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)$/;
+const SPEC_REF = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 
 // ---------------------------------------------------------------- arguments
 
 function parseArgs(argv) {
   const args = { command: argv[0], root: process.cwd(), inScope: [], domains: [], ticketsDir: null };
-  if (!["check", "coverage", "tickets"].includes(args.command)) usageError();
+  if (!["check", "coverage", "tickets", "order"].includes(args.command)) usageError();
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--root" || arg === "--in-scope") {
@@ -409,6 +413,23 @@ function readSpec(file, domain) {
       }
     }
   }
+  spec.ref = `${domain}/${basename(file, ".md")}`;
+  spec.needs = [];
+  if (!("needs" in fm)) {
+    problem(file, "frontmatter is missing needs: list the specs this feature cannot be built without, as <domain>/<feature>, or []");
+  } else if (!Array.isArray(fm.needs)) {
+    problem(file, "needs must be a list of specs as <domain>/<feature>, or []");
+  } else {
+    for (const ref of fm.needs) {
+      if (typeof ref !== "string" || !SPEC_REF.test(ref)) {
+        problem(file, `needs entry "${ref}" must name a spec as <domain>/<feature>, without .md`);
+      } else if (spec.needs.includes(ref)) {
+        problem(file, `needs lists ${ref} more than once`);
+      } else {
+        spec.needs.push(ref);
+      }
+    }
+  }
   if (fm.lifecycle === "deprecated" && fm.status !== "deprecated") {
     problem(file, "lifecycle is deprecated, so status must be deprecated too");
   }
@@ -448,6 +469,86 @@ function loadSpecs(specsRoot) {
   const rootIndex = join(specsRoot, "index.md");
   if (existsSync(rootIndex)) checkLinks(readDoc(rootIndex), specsRoot);
   return { specs, domains };
+}
+
+// ---------------------------------------------------------------- needs
+
+const isDeprecated = (spec) => spec.frontmatter.status === "deprecated";
+
+// Checks every spec's needs against the other specs and returns the graph of the
+// specs still in use, as ref -> { spec, needs }, or null when it has a cycle.
+function checkNeeds(specs) {
+  const byRef = new Map(specs.map((spec) => [spec.ref, spec]));
+  const graph = new Map();
+  for (const spec of specs) {
+    if (isDeprecated(spec)) continue;
+    const needs = [];
+    for (const ref of spec.needs) {
+      const target = byRef.get(ref);
+      if (ref === spec.ref) problem(spec.file, "needs lists the spec itself");
+      else if (!target) problem(spec.file, `needs ${ref}, but there is no spec docs/specs/${ref}.md`);
+      else if (isDeprecated(target)) problem(spec.file, `needs ${ref}, which is deprecated: the feature was removed`);
+      else needs.push(ref);
+    }
+    graph.set(spec.ref, { spec, needs });
+  }
+
+  // A cycle is reported once, on every spec in it, with its path.
+  const state = new Map();
+  const path = [];
+  let acyclic = true;
+  const visit = (ref) => {
+    state.set(ref, "open");
+    path.push(ref);
+    for (const next of graph.get(ref).needs) {
+      if (state.get(next) === "open") {
+        const cycle = [...path.slice(path.indexOf(next)), next];
+        for (const member of new Set(cycle)) {
+          problem(graph.get(member).spec.file, `needs form a cycle: ${cycle.join(" → ")}. Drop a need that is only a mention, or split a spec`);
+        }
+        acyclic = false;
+      } else if (!state.has(next)) {
+        visit(next);
+      }
+    }
+    path.pop();
+    state.set(ref, "done");
+  };
+  for (const ref of [...graph.keys()].sort()) if (!state.has(ref)) visit(ref);
+  return acyclic ? graph : null;
+}
+
+function printOrder(specs, graph) {
+  const level = new Map();
+  const levelOf = (ref) => {
+    if (!level.has(ref)) level.set(ref, Math.max(-1, ...graph.get(ref).needs.map(levelOf)) + 1);
+    return level.get(ref);
+  };
+  const layers = [];
+  for (const ref of [...graph.keys()].sort()) (layers[levelOf(ref)] ??= []).push(ref);
+  const lifecycleOf = (ref) => graph.get(ref).spec.frontmatter.lifecycle;
+  const describe = (ref) => `${ref} (${lifecycleOf(ref)})`;
+  const isPast = (ref, done) => done.includes(lifecycleOf(ref));
+  const ready = (lifecycle, done) =>
+    [...graph.keys()]
+      .sort()
+      .filter((ref) => lifecycleOf(ref) === lifecycle && graph.get(ref).needs.every((need) => isPast(need, done)));
+  const removals = specs.filter((spec) => isDeprecated(spec) && spec.frontmatter.lifecycle === "deprecated").map((spec) => spec.ref).sort();
+
+  const list = (title, refs, line) => {
+    console.log(`## ${title}\n`);
+    console.log(refs.length ? refs.map(line).join("\n") : "None.");
+    console.log("");
+  };
+  const withNeeds = (ref) => {
+    const needs = graph.get(ref).needs;
+    return `- ${ref}${needs.length ? `: needs ${needs.map(describe).join(", ")}` : ""}`;
+  };
+  list("Ready to architect", [...ready("draft", ["architected", "ticketed", "implemented"]), ...removals], (ref) =>
+    graph.has(ref) ? withNeeds(ref) : `- ${ref}: deprecated, to remove`,
+  );
+  list("Ready to ticket", ready("architected", ["ticketed", "implemented"]), withNeeds);
+  list("Build order", layers.map((_, index) => index), (index) => `${index + 1}. ${layers[index].map(describe).join(", ")}`);
 }
 
 // ---------------------------------------------------------------- architecture
@@ -874,6 +975,19 @@ function main() {
   }
 
   const { specs, domains } = loadSpecs(specsRoot);
+
+  const graph = checkNeeds(specs);
+  if (args.command === "order") {
+    // Only broken needs stop the order; other problems are check's business.
+    const broken = problems.filter(({ message }) => /^(needs|frontmatter is missing needs)/.test(message));
+    if (broken.length === 0) {
+      printOrder(specs, graph);
+      return;
+    }
+    problems.splice(0, problems.length, ...broken);
+    reportProblems();
+    return;
+  }
   const architecture = loadArchitecture(archRoot, domains, existsSync(specsRoot));
   const { modules, decisions } = architecture;
 
@@ -899,6 +1013,10 @@ function main() {
     console.log(`check-docs: OK (${counted})`);
     return;
   }
+  reportProblems();
+}
+
+function reportProblems() {
   const seen = new Set();
   const unique = problems.filter(({ file, message }) => !seen.has(`${file}\n${message}`) && seen.add(`${file}\n${message}`));
   unique.sort((a, b) => a.file.localeCompare(b.file));

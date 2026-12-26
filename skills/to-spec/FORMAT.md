@@ -9,7 +9,8 @@ docs/specs/
 ├── index.md                  # bundle root index
 ├── orders/
 │   ├── index.md              # domain index
-│   ├── partial-refund.md     # one file per feature
+│   ├── order-placement.md    # one file per feature
+│   ├── partial-refund.md
 │   └── order-cancellation.md
 └── invoices/
     ├── index.md
@@ -32,6 +33,7 @@ lifecycle: draft
 pending:
   refund_window: changed
   partial_refund_allowed: new
+needs: [orders/order-placement]
 generated: { by: to-spec/<model-id>, at: 2026-10-30T21:00:00Z }
 verified:
   - { by: "human:<user-id>", at: 2026-10-30T21:05:00Z }
@@ -118,6 +120,7 @@ Inside specs, rules are referred to by their bare name. The domain qualifier is 
 | `status` | OKF meaning. `stable` once the user has confirmed the decisions it records; `deprecated` when the feature is removed. Never `draft`, because this skill only writes after confirmation |
 | `lifecycle` | Workflow state. See below |
 | `pending` | Change queue for downstream skills. See below. Omitted when empty |
+| `needs` | The specs this feature cannot be built without, as `<domain>/<feature>`; `[]` when none. See below |
 | `generated` | `{ by: to-spec/<model-id>, at: <ISO 8601> }`, updated on every write |
 | `verified` | A one-element list with the user's confirmation of the decisions the spec records: `{ by: "human:<id>", at: <ISO 8601> }`. Replaced on every write, never appended. Use the user's git `user.email` as the id if they have not given one |
 
@@ -155,6 +158,21 @@ A map from rule name to `new`, `changed` or `retired`. It tells downstream skill
 | `retired` | revived | `changed` |
 
 - A renamed rule appears under its new name. The rename itself is reported to the user, not recorded here.
+
+### `needs`
+
+The specs whose data or behaviour this feature cannot be built or tested without: a stop is tied to a place, so the
+stops spec needs the place data spec. Together, the specs' `needs` are the project's build order: `check-docs`'s
+`order` command prints it, and `to-architecture` and `to-tickets` take work from it.
+
+- A need is a dependency, not a mention. A link in an example ("see guest access") is a need only when this feature's
+  rules cannot work until that one exists. Listing mentions turns the graph into one big cycle.
+- A need goes one way. If two specs seem to need each other, one of the two needs is a mention, or a spec holds two
+  features and is split.
+- Only what is still in use is needed: never a deprecated spec, never the spec itself.
+- Write `needs` on every spec you create or update. A spec written earlier may need the new one: the spec review finds
+  it.
+- Changing only `needs` leaves `lifecycle` and `pending` as they are: no behaviour changed.
 
 ## Index files
 

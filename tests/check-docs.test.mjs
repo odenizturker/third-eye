@@ -37,6 +37,7 @@ lifecycle: architected
 pending:
   refund_window: changed
   partial_refund_allowed: new
+needs: []
 ${STAMP}
 ---
 
@@ -294,10 +295,12 @@ test("the example files in the FORMAT docs still pass", () => {
       .replace(/# Retired[\s\S]*/, "")
       .replace("lifecycle: architected", "lifecycle: draft")
       .replace("Customers can get money back for some items.", "Customers can cancel an order before it ships."),
+    ...withSpec("order-placement"),
     "docs/specs/orders/index.md": `# Orders
 
 * [Partial refund](partial-refund.md) - Customers can get money back for some of the items in a delivered order.
 * [Order cancellation](order-cancellation.md) - Customers can cancel an order before it ships.
+* [order-placement](order-placement.md) - The order-placement feature.
 `,
     [MODULE]: block("to-architecture/FORMAT.md", "````markdown"),
     [GUARDRAILS]: block("to-architecture/FORMAT.md", "```markdown", "## Guardrails file"),
@@ -466,6 +469,78 @@ test("coverage prints the rule to module to seam table", () => {
   assert.equal(status, 0, output);
   assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund \|/);
   assert.match(output, /\| `orders\.partial_refund_allowed` \| UNOWNED \| - \|/);
+});
+
+// Another spec in the orders domain, listed in its index, with the given needs and lifecycle.
+function withSpec(name, { needs = "[]", lifecycle = "draft" } = {}) {
+  const rule = `${name.replace(/-/g, "_")}_rule`;
+  return {
+    [`docs/specs/orders/${name}.md`]: VALID[SPEC]
+      .replace(/pending:\n.*\n.*\n/, "")
+      .replace("needs: []", `needs: ${needs}`)
+      .replace("lifecycle: architected", `lifecycle: ${lifecycle}`)
+      .replace("status: stable", `status: ${lifecycle === "deprecated" ? "deprecated" : "stable"}`)
+      .replace(/## refund_window[\s\S]*# Out of scope/, `## ${rule}\nA rule.\n- A situation → an outcome\n\n# Out of scope`)
+      .replace("Rules: refund_window, partial_refund_allowed", `Rules: ${rule}`)
+      .replace(/# Retired[\s\S]*/, "")
+      .replace("Customers can get money back for some items.", `The ${name} feature.`),
+  };
+}
+
+function withSpecs(...specs) {
+  const edits = Object.assign({}, ...specs.map(([name, options]) => withSpec(name, options)));
+  const names = specs.map(([name]) => name);
+  edits["docs/specs/orders/index.md"] = (content) => content + names.map((name) => `* [${name}](${name}.md) - The ${name} feature.\n`).join("");
+  return edits;
+}
+
+test("needs", () => {
+  fails({ [SPEC]: replace("needs: []\n", "") }, /frontmatter is missing needs/);
+  fails({ [SPEC]: replace("needs: []", "needs: orders/order-placement") }, /needs must be a list/);
+  fails({ [SPEC]: replace("needs: []", "needs: [orders/order-placement.md]") }, /needs entry "orders\/order-placement\.md" must name a spec/);
+  fails({ [SPEC]: replace("needs: []", "needs: [orders/partial-refund]") }, /needs lists the spec itself/);
+  fails({ [SPEC]: replace("needs: []", "needs: [orders/order-placement]") }, /needs orders\/order-placement, but there is no spec/);
+  fails(
+    { ...withSpecs(["order-placement", {}]), [SPEC]: replace("needs: []", "needs: [orders/order-placement, orders/order-placement]") },
+    /needs lists orders\/order-placement more than once/,
+  );
+  fails(
+    { ...withSpecs(["order-placement", { lifecycle: "deprecated" }]), [SPEC]: replace("needs: []", "needs: [orders/order-placement]") },
+    /needs orders\/order-placement, which is deprecated/,
+  );
+  fails(
+    { ...withSpecs(["order-placement", { needs: "[orders/partial-refund]" }]), [SPEC]: replace("needs: []", "needs: [orders/order-placement]") },
+    /needs form a cycle: orders\/order-placement → orders\/partial-refund → orders\/order-placement/,
+  );
+  const { status, output } = run({
+    ...withSpecs(["order-placement", {}]),
+    [SPEC]: replace("needs: []", "needs:\n  - orders/order-placement"),
+  });
+  assert.equal(status, 0, output);
+});
+
+test("order prints the build order and what is ready", () => {
+  const { status, output } = run(
+    {
+      ...withSpecs(["order-placement", {}], ["order-tracking", { needs: "[orders/order-placement]" }], ["gift-cards", { lifecycle: "deprecated" }]),
+      [SPEC]: replace("needs: []", "needs: [orders/order-placement]"),
+    },
+    ["order"],
+  );
+  assert.equal(status, 0, output);
+  assert.match(output, /## Ready to architect\n\n- orders\/order-placement\n- orders\/gift-cards: deprecated, to remove\n/);
+  assert.match(output, /## Ready to ticket\n\nNone\.\n/);
+  assert.match(output, /1\. orders\/order-placement \(draft\)\n2\. orders\/order-tracking \(draft\), orders\/partial-refund \(architected\)\n/);
+
+  const ready = run({ ...withSpecs(["order-placement", { lifecycle: "deprecated" }]) }, ["order"]);
+  assert.match(ready.output, /## Ready to ticket\n\n- orders\/partial-refund\n/);
+});
+
+test("order stops on broken needs only", () => {
+  fails({ [SPEC]: replace("needs: []", "needs: [orders/nope]") }, /needs orders\/nope, but there is no spec/, ["order"]);
+  const { status, output } = run({ [SPEC]: replace("# Out of scope\n\nNone.", "# Out of scope") }, ["order"]);
+  assert.equal(status, 0, output);
+  assert.doesNotMatch(output, /Out of scope/);
 });
 
 test("rejects unknown commands and options", () => {
