@@ -680,7 +680,7 @@ function checkOperationNames(module) {
 
 // A part of an owner cell that names an entry point or operation of another
 // file, as a link to it: [`GET /orders/{orderId}`](entry-points.md).
-const LINKED_PART = /^\[([^\]]+)\]\(\s*<?([^)\s>]+)>?\s*\)$/;
+const LINKED_PART = /^\[(.+)\]\(\s*<?([^)\s>]+)>?\s*\)$/;
 
 // Reads a Rules owned table: | Rule | <where its examples are tested> |. The
 // second cell may list several entry points or operations, separated by commas.
