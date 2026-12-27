@@ -58,6 +58,8 @@ A name in an interface is read far more often than it is written, and mostly awa
 - **One verb, one meaning.** A verb means the same thing wherever a project uses it: if `get` changes nothing in one module, it changes nothing in any.
 - **A field or parameter is a noun that says what it holds** without its surroundings: `deliveredAt`, not `at`; `customerId`, not `id`.
 - **A yes/no value reads as a question:** `isLocked`, not `locked`.
+- **A component is named after what it shows:** `SignInChoices`, `OrderSummaryCard`. It is the one kind of interface
+  that is no operation, so it takes no verb.
 
 Casing follows the project's language. `check-docs` reports an operation whose name is a single word; whether a name of several words is a verb and its object is for you and the user to judge.
 

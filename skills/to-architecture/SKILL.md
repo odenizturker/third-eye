@@ -20,7 +20,7 @@ Division of labour:
 
 | Step | Decides | Never decides |
 | --- | --- | --- |
-| This skill | Stores and their constraints, entry points and their contracts, shared modules and their interfaces, rule ownership, flows of complex entry points, the libraries every domain uses, the gate command, where each domain's code lives, what is protected | Order of work, slicing, internal modules and services, tool configuration, lint rules |
+| This skill | Stores and their constraints, entry points and their contracts, the conventions every contract follows, shared modules and their interfaces, rule ownership, flows of complex entry points, the libraries every domain uses, the gate command, where each domain's code lives, what is protected | Order of work, slicing, internal modules and services, tool configuration, lint rules |
 | `to-tickets` | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
 | Implementer | Everything behind an entry point or a shared module's interface, following the `codebase-design` skill | Stores, entry points, shared modules, rule ownership |
 
@@ -44,9 +44,9 @@ Read [FORMAT.md](FORMAT.md) before writing.
 3. The rules in scope are the `pending` map's rules of every in-scope spec, or all of its rules when it has none. In a deprecated spec (`status: deprecated`), every rule counts as retired: the feature was removed.
 4. Dispatch one sub-agent per spec domain, in parallel, each with a fresh context window, to read the in-scope specs of its domain and report back concisely, with the rule that shows each item:
    - what the rules need stored: entities, their fields and how they relate, values that must be unique, what a deletion takes with it;
-   - every entry point the rules need: the endpoints the app or a page calls, the screens and their parameters, links, notifications, scheduled jobs, pages; for each, who may use it and what crosses it;
+   - every entry point the rules need: the endpoints the app or a page calls, the screens and their parameters, links, notifications, scheduled jobs, pages; for each, who may use it and what crosses it, the endpoints each screen calls and what sends each notification;
    - for every rule, the entry point it is tested at;
-   - rules that two or more entry points must apply in exactly the same way, across any domain: candidates for a shared module;
+   - rules that two or more entry points must apply in exactly the same way, across any domain, a block of interface shown on several screens included: candidates for a shared module;
    - every point where an entry point's steps reach two or more shared modules, other domains or outside services and their order, or a failure in one, is not obvious from the rules: candidates for a flow.
 5. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - the stores and entry points the code already has, and where they differ from the architecture docs;
@@ -63,12 +63,13 @@ Call the Skill tool with `grilling` and walk the design tree with the user. Sett
 
 The tree covers, for the work in scope:
 
-- **Stores:** which domain owns each table or store, its keys and references, and the constraints a rule depends on (a value that must be unique, a deletion that takes rows with it).
-- **Entry points:** which exist, who may use each, and their contracts: request and result types, parameters, payloads, and the error modes a caller must handle. Business outcomes are typed results.
-- **Shared modules:** which rules must be decided in one place, and the interface every entry point calls. A rule only one entry point carries stays with it.
+- **Stores:** which domain owns each table or store, and where it lives when the project has several apps; its keys and references, what a deletion does to each reference, the defaults and who generates each id, and the constraints a rule depends on (a value that must be unique, a deletion that takes rows with it).
+- **Entry points:** which exist, who may use each, and their contracts: request and result types, parameters, payloads, and the error modes a caller must handle, the security checks whose failure a caller sees among them. Business outcomes are typed results. Also the endpoints each screen calls, what sends each notification and when, and when each job runs, in which time zone, and what happens when a run is still going as the next one is due.
+- **Shared modules:** which rules must be decided in one place, including a block of interface several screens show, the interface every entry point calls, and the app each runs in. A rule only one entry point carries stays with it.
 - **Ownership:** which entry point or shared module owns each rule. Every rule is owned exactly once, and its examples are tested there.
 - **Flows:** the order of the steps, and what happens when one fails, for an entry point that reaches two or more shared modules, other domains or outside services.
-- **Guardrails**, when `docs/architecture/guardrails.md` does not exist yet: the gate command, the layout pattern, the protected files and the banned markers. Review only starts as `None.`
+- **Guardrails**, when `docs/architecture/guardrails.md` does not exist yet: the gate command, and that CI runs it on the result of merging with the latest main branch; the layout pattern and its placeholders, and how each domain adds to the files every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines; the protected files and the banned markers. Review only starts as `None.`
+- **Contract conventions**, when `docs/architecture/contract-conventions.md` does not exist yet: how a result and the errors every entry point can return travel over the network, how a caller is identified, paging, the formats of times, money and ids, how a repeated request is recognised, and how an entry point changes while older app versions still call it. They go into that decision file, as FORMAT.md shows.
 - **Libraries**, when `docs/architecture/guardrails.md` does not exist yet, or when the work needs one that no decision file names: the libraries every domain will use, such as the server framework, data access and migrations, the schemas shared across a network boundary, the test runners, the linter and the app's navigation. Left out, the first ticket picks them by guessing, and changing one later touches every domain. They go into one decision file. A library used inside one domain stays the implementer's.
 
 Do not design internal modules, services, lint rules, import restrictions or coding conventions, and do not write tool configuration: those are the implementer's, or are built later, one at a time, from review findings.

@@ -9,6 +9,7 @@ docs/architecture/
 ├── index.md                          # bundle root index
 ├── guardrails.md                     # the gate, where each domain's code lives, what is protected
 ├── libraries.md                      # decision (system-wide)
+├── contract-conventions.md           # decision (system-wide)
 ├── persistence.md                    # decision (system-wide)
 ├── orders/                           # same domain names as docs/specs/
 │   ├── index.md
@@ -50,20 +51,29 @@ verified:
 
 # Stores
 
+## `server` database
+
 ```sql
 create table orders (
-  id          uuid primary key,
-  customer_id uuid not null references customers (id),
-  state       text not null check (state in ('placed', 'delivered', 'cancelled')),
-  placed_at   timestamptz not null
+  id          uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references customers (id) on delete restrict,
+  state       text not null default 'placed' check (state in ('placed', 'delivered', 'cancelled')),
+  placed_at   timestamptz not null default now()
 );
 
 create table refunds (
-  id            uuid primary key,
-  order_item_id uuid not null unique references order_items (id),  -- orders.partial_refund_allowed
+  id            uuid primary key default gen_random_uuid(),
+  order_item_id uuid not null unique references order_items (id) on delete restrict,  -- orders.partial_refund_allowed
   amount_cents  integer not null check (amount_cents > 0),
-  refunded_at   timestamptz not null
+  refunded_at   timestamptz not null default now()
 );
+```
+
+## `mobile` storage
+
+```ts
+// key "draftOrder": one per device, removed once the order is placed
+type DraftOrder = { items: { productId: ProductId; quantity: number }[] }
 ```
 
 # Facts
@@ -77,10 +87,20 @@ create table refunds (
 Both sections appear, in this order.
 
 - **Stores:** everything the domain keeps between requests or launches, written in the store's own language: `create
-  table` statements for a relational database, with keys, references, `not null`, `unique` and `check`; the keys and
-  value types of a client's local storage. A comment names the rule a constraint exists for, when one does. Indexes
-  appear only when a rule depends on them (a uniqueness, a sort order a rule states). A table another domain owns is
-  referenced, never repeated.
+  table` statements for a relational database, with keys, references, `not null`, `unique` and `check`; each key of a
+  client's local storage with the type of its value and when it is removed. A comment names the rule a constraint
+  exists for, when one does. Indexes appear only when a rule depends on them (a uniqueness, a sort order a rule
+  states). A table another domain owns is referenced, never repeated.
+
+  Nothing in a definition is left to the writer of the migration:
+
+  - every reference says what a deletion does to it, with `on delete` on the same line;
+  - a column that gets a value the writer does not give shows it as `default`, a generated id included; an id with no
+    default is given by the writer;
+  - a closed set of values is written in one form throughout the project, a `check` or an enum type.
+
+  When the domain stores in more than one place (an app's database, a phone's storage), Stores has one `##` heading
+  per place, named after the app in the guardrails file's Layout and the kind of store.
 - **Facts:** every fact about the stored data that the definitions cannot show and a writer must respect, one bullet
   each: invariants across rows, who may change a value, what a deletion takes with it. `None.` when there are none.
 
@@ -98,7 +118,24 @@ verified:
   - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
+# Types
+
+```ts
+type OrderState = "placed" | "delivered" | "cancelled"
+type OrderSummary = { orderId: OrderId; state: OrderState; total: Money }
+```
+
 # Endpoints
+
+## `GET /orders/{orderId}`
+
+Signed-in customers, for their own orders.
+
+```ts
+type GetOrderResult = { kind: "found"; order: OrderSummary } | { kind: "not_found" }
+```
+
+- An order the customer may not see answers `not_found`, the same as one that does not exist.
 
 ## `POST /orders/{orderId}/refunds`
 
@@ -134,13 +171,26 @@ sequenceDiagram
   E-->>App: accepted
 ```
 
+## `POST /orders/{orderId}/delivery`
+
+The courier service.
+
+```ts
+type MarkDeliveredBody = { deliveredAt: Instant }
+type MarkDeliveredResult = { kind: "accepted" } | { kind: "rejected"; reason: "not_found" | "already_delivered" }
+```
+
+- A request whose signature does not verify against the courier service's key is answered 401 and changes nothing.
+
 # Screens
 
 ## `order/:orderId`
 
 ```ts
-type OrderScreenParams = { orderId: OrderId }
+type OrderScreenParams = { orderId: OrderId; highlight?: OrderItemId }
 ```
+
+Calls: `GET /orders/{orderId}`, `POST /orders/{orderId}/refunds`
 
 # Notifications
 
@@ -150,13 +200,15 @@ type OrderScreenParams = { orderId: OrderId }
 type OrderDeliveredPayload = { orderId: OrderId }
 ```
 
+Sent by: `POST /orders/{orderId}/delivery`, once, when the order becomes delivered.
+
 - Opens `order/:orderId`.
 
 # Jobs
 
 ## Close stale carts
 
-Every hour.
+Every hour, on the hour, UTC. When a run is still going as the next one is due, the next one is skipped.
 
 # Rules owned
 
@@ -170,12 +222,24 @@ Every hour.
 
 ### Sections
 
+- **Types**, optional and first: the types that several entry points of the domain share, or that another domain's
+  contract uses, defined once in a code block. A type every domain uses (money, an instant, an id) is defined in
+  `contract-conventions.md` instead.
 - **One section per kind of entry point** the domain has, named for the kind: endpoints, screens, links, notifications,
   scheduled jobs, consumed events, command-line commands, pages. Under it, one `##` heading per entry point, named as
   the code will name it (a method and path, a route, a notification kind, a job's name). Below the heading: who may use
   it, then its contract as types in the project's language (request and result, parameters, payload), then every fact a
-  caller must know, one bullet each: invariants, ordering, error modes. Business outcomes are typed results. Leave out
-  what the spec already says and how the entry point works inside.
+  caller must know, one bullet each: invariants, ordering, error modes. Business outcomes are typed results. Every
+  check whose failure a caller sees is a fact: a signature, a token's audience, a nonce, a rate limit. Leave out what
+  the spec already says and how the entry point works inside.
+
+  Some kinds carry one more line, between the contract and the facts:
+
+  - A **screen** has `Calls:` and the endpoints it calls, in backticks, separated by commas. A parameter that appears
+    in its route is a path parameter; every other parameter of its type is a query parameter.
+  - A **notification** has `Sent by:` and the entry points that send it, in backticks, then when.
+  - A **job** says when it runs, with the time zone, and what happens when a run is still going as the next one is
+    due.
 
   Below the facts, a **flow** is drawn when the entry point's work reaches two or more shared modules, other domains or
   outside services, and the order of the steps or what happens when one fails would otherwise be guessed: a Mermaid
@@ -197,6 +261,11 @@ Write one only when two or more entry points must apply the same rule in exactly
 them would be a bug: who may see what, a count shown in several places, the local time of a traveler. Every other rule
 belongs to the entry point that carries it.
 
+A block of interface that several screens show, and that must apply a rule the same way on each, is a shared module
+too: the sign-in choices, with the terms a user accepts by choosing one, on a welcome screen and in a settings panel.
+Its Interface is a component and its props, named after what it shows (`SignInChoices`), and the Operation column
+names the component.
+
 ````markdown
 ---
 type: Module
@@ -211,7 +280,7 @@ verified:
 
 # Purpose
 
-Owns every rule about who may see an order. No entry point decides it on its own; each one asks.
+Owns every rule about who may see an order. No entry point decides it on its own; each one asks. It runs in `server`.
 
 # Interface
 
@@ -232,7 +301,8 @@ canSeeOrder(viewer: Viewer, orderId: OrderId): Promise<boolean>
 
 All three sections appear, in this order.
 
-- **Purpose:** the rule the module owns and why it must be decided in one place, in one or two sentences.
+- **Purpose:** the rule the module owns and why it must be decided in one place, in one or two sentences. In a project
+  with several apps, also the app it runs in.
 - **Interface:** the operations every entry point calls, as signatures in the project's language, followed by every fact
   a caller must know. Every name follows the Naming section of the `codebase-design` skill. Nothing else: its
   dependencies, data and internals are the implementer's.
@@ -280,6 +350,26 @@ and one about a shared module into its Purpose, not into a decision file.
 
 The libraries every domain uses are one decision file, `libraries.md`, written in the session that writes the guardrails file and extended when later work needs another. They pass the three gates by nature: no entry point hides them, so changing one touches every domain. It names each library, what it is used for, and why it was picked over the real alternative.
 
+How every contract crosses a boundary is another, `contract-conventions.md`, written in the same session. Each entry
+point's contract states only what is its own, so what all of them share is decided here once; left out, the first
+ticket picks it by guessing and every later one copies or contradicts it. One bullet per subject, each with its reason
+when the reason is not obvious:
+
+```markdown
+- **Results:** a business outcome is a typed result sent with 200, its `kind` first. 400 is a request that does not
+  match its type, 401 a caller who is not signed in, 5xx a fault. No entry point lists these again.
+- **Callers:** the app sends its session token as `Authorization: Bearer`; an outside service signs its request with
+  its own key.
+- **Pages:** a list takes `cursor` and `limit`, and answers `{ items, nextCursor }`, with no `nextCursor` on the last
+  page.
+- **Formats:** an `Instant` is an ISO 8601 string in UTC; `Money` is `{ amountCents: number; currency: string }`; every
+  id is a UUID string.
+- **Retries:** a request that changes something carries an `Idempotency-Key` header; the same key within 24 hours gets
+  the first answer again.
+- **Old app versions:** a field is only ever added. A field or an entry point that is removed keeps answering until
+  the oldest app version still allowed to run no longer uses it.
+```
+
 ## Guardrails file
 
 `docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, where a domain's code lives, and what only the user may change.
@@ -300,13 +390,17 @@ verified:
 
 `pnpm check`
 
-Type checking, linting and every test. Work is done only when it exits 0.
+Type checking, linting and every test. Work is done only when it exits 0. CI runs it on each pull request merged with
+the latest `main`, through a merge queue.
 
 # Layout
 
-`src/<domain>/`
+`apps/<app>/src/<domain>/`
 
-Other domains reach a domain only through `index.ts` in that folder.
+`<app>` is `server` or `mobile`. Other domains reach a domain only through `index.ts` in that folder.
+
+- Migrations: one file per change in `apps/server/migrations/`, named after its UTC timestamp.
+- Language files: one per domain and language, `apps/mobile/src/<domain>/copy.<language>.json`.
 
 # Protected
 
@@ -331,8 +425,8 @@ Other domains reach a domain only through `index.ts` in that folder.
 
 All five sections appear, in this order.
 
-- **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. Write the command even if it does not exist yet; `lifecycle: architected` tells `to-tickets` to build it first.
-- **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder. Below it, how other domains may reach in. How the code inside a domain is split is the implementer's. This is the only place in the bundle that names a code location.
+- **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. CI runs it on the result of merging a pull request with the latest main branch (a merge queue), so two pull requests that pass alone cannot break main together. Write the command even if it does not exist yet; `lifecycle: architected` tells `to-tickets` to build it first.
+- **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder; every other placeholder in the pattern is explained below it, with its values. Then how other domains may reach in, and, one bullet each, how a domain adds to what every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines. How the code inside a domain is split is the implementer's. This is the only place in the bundle that names a code location.
 - **Protected:** one bullet per path or glob, in backticks, optionally followed by why. These change only with the user's approval, never as a side effect of other work: tool configuration, the gate's own script, CI, and this file, which is always listed. Only a ticket whose subject they are changes them (the `gate` ticket, which also creates them in a new project), and the user approves the change by reviewing its pull request.
 - **Banned markers:** one bullet per piece of text that switches a check off, in backticks: suppression comments, skipped tests. The gate fails when one appears in the code. `None.` when the stack has none.
 - **Review only:** rules no tool can enforce yet, one bullet each. Reviewers read this list; implementers are not handed it. It starts as `None.` and grows only from review findings.
@@ -366,8 +460,11 @@ The same values as specs, so `to-tickets` can treat both the same way:
 | `ticketed` | Every gap between the doc and the code has a ticket | `to-tickets` |
 | `implemented` | The code matches the doc at contract level | the step that verifies the implementation |
 
-- Any edit to an architecture file sets `lifecycle: architected`, whatever it was before. The one exception is `to-spec` renaming a rule's reference in a Rules owned table after an approved rename: the design did not change, so the `lifecycle` stays.
-- A file whose gaps are only partly ticketed, because the specs that need the rest were out of `to-tickets`' scope, stays `architected`.
+- Any edit to an architecture file sets `lifecycle: architected`, whatever it was before. There are two exceptions, because the design did not change:
+  - `to-spec` renaming a rule's reference in a Rules owned table after an approved rename;
+  - a ticket's pull request adding to a data file a column that only the domain's own code reads (a creation time, an outside service's id for a row). The code already matches it.
+- A shared module or decision file whose gaps are only partly ticketed, because the specs that need the rest were out of `to-tickets`' scope, stays `architected`.
+- A data or entry points file serves many specs, and which column or entry point belongs to which spec cannot be told reliably. It becomes `ticketed` only when no spec outside `to-tickets`' scope is still `architected`.
 - **Removing an entry point, a store or a column:** delete it from the doc. `to-tickets` finds it in the code and cuts a removal ticket.
 - **Removing a shared module or decision:** do not delete the file. Set `status: deprecated` and `lifecycle: architected`, and state in Purpose what replaces it. `to-tickets` reads this as "remove from the code". The step that sets `implemented` deletes the file once the code no longer contains it.
 

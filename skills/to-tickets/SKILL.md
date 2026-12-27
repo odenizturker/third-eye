@@ -48,6 +48,7 @@ Break the work into **tracer-bullet** tickets.
 - Start from the spec's user stories: the rules on one story's `Rules:` line are the default slice. Split it when it would not fit in a single fresh context window; merge two when neither is worth a ticket alone.
 - A finished slice is verifiable on its own: its rules' examples pass as tests at their owner.
 - Any prefactoring comes first, as its own ticket.
+- Each table, each shared module and each piece of infrastructure (the server's start-up, the database connection, the app's shell) is built by exactly one ticket: the first slice that needs it. That ticket builds a table whole, every column its data file lists, never column by column. Every other ticket that needs it is blocked by that one, so two tickets running in parallel never build the same thing.
 - A ticket that closes no rule is allowed only in the four cases in FORMAT.md. Never cut a ticket for a layer.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
 
@@ -91,7 +92,8 @@ Run `check-docs`'s `tickets` command on that directory, passing each in-scope sp
 ### 7. Set state
 
 - Set `lifecycle: ticketed` on every in-scope spec, leaving its `pending` map in place.
-- Set `lifecycle: ticketed` on an architecture doc only when every gap between it and the code now has a ticket, or the code already matches it. A doc whose remaining gap belongs to specs outside the scope stays `architected`: its lifecycle says what is still not ticketed.
+- Set `lifecycle: ticketed` on a shared module, decision or guardrails file only when every gap between it and the code now has a ticket, or the code already matches it. A doc whose remaining gap belongs to specs outside the scope stays `architected`: its lifecycle says what is still not ticketed.
+- Set `lifecycle: ticketed` on a data or entry points file only when, after this step, no spec is still `architected`. Which column or entry point a spec needs cannot be told reliably, so these files wait for every spec.
 
 Run `check-docs`'s `check` command once more. It must print `OK`.
 

@@ -35,7 +35,7 @@ const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "dep
 const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
 const PENDING_VALUES = ["new", "changed", "retired"];
-const TICKET_STATUSES = ["open", "in-progress"];
+const TICKET_STATUSES = ["open", "in-progress", "needs-architecture"];
 const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal"];
 const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
@@ -735,15 +735,20 @@ function readData(file, domain) {
     }
     // Rule references: in prose, and in code only after a comment marker (-- or //), because a
     // schema-qualified name such as orders.refunds looks like a rule reference.
-    let inFence = false;
+    let fence = null;
     for (const line of stores.raw) {
       if (isFence(line)) {
-        inFence = !inFence;
+        fence = fence === null ? line.trim().replace(/^[`~]+/, "").trim().toLowerCase() : null;
         continue;
       }
       const comment = /(?:--|\/\/)(.*)$/.exec(line);
-      const text = inFence ? (comment ? comment[1] : "") : line;
+      const text = fence !== null ? (comment ? comment[1] : "") : line;
       for (const match of text.matchAll(STORE_REF)) doc.storeRefs.push({ ref: match[0], domain: match[1] });
+      // In SQL, every reference says what a deletion does to it, on the same line.
+      const code = comment ? line.slice(0, comment.index) : line;
+      if (fence !== null && fence.includes("sql") && /\breferences\b/i.test(code) && !/\bon\s+delete\b/i.test(code)) {
+        problem(file, `Stores: "${code.trim()}" references a table without saying what a deletion does: add on delete on the same line`);
+      }
     }
   }
   return doc;
@@ -765,10 +770,12 @@ function checkStoreRefs(specs, domainDocs, inScope) {
   }
 }
 
-// An entry points file has one free section per kind of entry point, each made
-// of ## headings or the line "None.", and Rules owned last.
+// An entry points file has an optional Types section first, one free section per
+// kind of entry point, each made of ## headings or the line "None.", and Rules owned last.
+const ENTRY_POINT_LINKS = /^(Calls|Sent by):(.*)$/;
+
 function readEntryPoints(file, domain) {
-  const doc = { ...readDoc(file), domain, kind: "EntryPoints", entryPoints: [], owned: [] };
+  const doc = { ...readDoc(file), domain, kind: "EntryPoints", entryPoints: [], owned: [], links: [] };
   checkCommonFrontmatter(doc, { types: ["EntryPoints"], lifecycles: ARCH_LIFECYCLES });
   checkNotDeprecated(doc);
   const titles = doc.sections.map((candidate) => candidate.title);
@@ -782,6 +789,19 @@ function readEntryPoints(file, domain) {
       continue;
     }
     if (candidate.title === "Rules owned") continue;
+    if (candidate.title === "Types") {
+      if (doc.sections[0] !== candidate) problem(file, 'section "# Types" must be the first');
+      if (!candidate.raw.some(isFence)) problem(file, 'section "# Types" must hold the types in a fenced code block');
+      continue;
+    }
+    // Calls: and Sent by: name other entry points, in backticks, read outside code blocks.
+    for (const line of candidate.lines) {
+      const match = ENTRY_POINT_LINKS.exec(line.trim());
+      if (!match) continue;
+      const names = [...match[2].matchAll(/`([^`]+)`/g)].map((name) => name[1].trim());
+      if (names.length === 0) problem(file, `${match[1]}: names no entry point: name each in backticks`);
+      for (const name of names) doc.links.push({ label: match[1], name });
+    }
     const headings = candidate.lines
       .map((line) => atxHeading(line, 2)?.replace(/`/g, "").trim())
       .filter(Boolean);
@@ -868,6 +888,14 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
     for (const doc of docs) checkLinks(doc, archRoot);
     checkDomainIndexHasNoFrontmatter(checkIndexLists(join(dir, "index.md"), null, docs, archRoot));
     domainDocs.push(...docs);
+  }
+
+  // Calls: and Sent by: name entry points of any domain.
+  const allEntryPoints = new Set(domainDocs.flatMap((doc) => doc.entryPoints ?? []));
+  for (const doc of domainDocs) {
+    for (const { label, name } of doc.links ?? []) {
+      if (!allEntryPoints.has(name)) problem(doc.file, `${label}: names "${name}", which is no "##" heading in any entry points file`);
+    }
   }
 
   if (domainDocs.length && !guardrails) {
@@ -997,7 +1025,11 @@ function readTicket(file) {
   if (!TICKET_FILE.test(name)) problem(file, "must be named <NN>-<slug>.md: a number, then the title in kebab-case");
   if (fm.type !== "Ticket") problem(file, `type must be Ticket, found "${fm.type ?? ""}"`);
   if (typeof fm.title !== "string" || !fm.title) problem(file, "frontmatter is missing title");
-  if (!TICKET_STATUSES.includes(fm.status)) problem(file, `status must be ${TICKET_STATUSES.join(" or ")}, found "${fm.status ?? ""}"`);
+  if (!TICKET_STATUSES.includes(fm.status)) problem(file, `status must be one of ${TICKET_STATUSES.join(", ")}, found "${fm.status ?? ""}"`);
+  if (fm.status === "needs-architecture" && (typeof fm.reason !== "string" || !fm.reason.trim())) {
+    problem(file, "status is needs-architecture, so reason must say what the contract lacks");
+  }
+  if (fm.reason !== undefined && fm.status !== "needs-architecture") problem(file, "reason belongs only to status: needs-architecture");
   if (doc.prose.some((line) => line.trim()) || doc.sections.length) {
     problem(file, "has a body: a ticket is its frontmatter only. What to build is in the spec, the shape is in the architecture docs");
   }

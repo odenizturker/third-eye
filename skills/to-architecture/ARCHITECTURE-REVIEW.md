@@ -76,7 +76,8 @@ The six points of view, each filled in as written:
 3. **Left open.** Look for what the design leaves to implementers that two of them, on separate tickets, would build
    differently, where the difference would be a bug: a rule that several entry points apply with no shared module, a
    screen a link or notification opens that no entry points file declares, a payload or parameter two entry points
-   must agree on that neither contract states, a flow whose order matters and is not drawn. Also the opposite: a
+   must agree on that neither contract states, a flow whose order matters and is not drawn, a screen whose `Calls:`
+   line misses an endpoint it needs, a notification no entry point sends. Also the opposite: a
    shared module only one entry point calls, or a contract that names an internal service. Compare with the shared
    modules that exist: does the work in scope duplicate one of them?
 4. **Failures.** For each entry point: what happens when an outside service or a shared module fails or does not
@@ -84,8 +85,8 @@ The six points of view, each filled in as written:
    when the data it expects has been deleted; for a job, what happens when two runs overlap or a run is missed. Where do secrets, tokens and personal data go, and does every service
    that receives personal data follow the decision files? Report each case whose outcome no doc gives and a wrong
    guess would matter.
-5. **Consistency.** Does the work in scope contradict a decision file, the guardrails file or another architecture
-   doc? Does a decision file name an internal module, or say where in the code a rule lives? Does every operation of a shared module follow the naming rule of the `codebase-design` skill, a verb and its
+5. **Consistency.** Does the work in scope contradict a decision file, `contract-conventions.md`, the guardrails file
+   or another architecture doc? Does a decision file name an internal module, or say where in the code a rule lives? Does every operation of a shared module follow the naming rule of the `codebase-design` skill, a verb and its
    object? Apart from the findings, list every name and term in the docs, table and column names included, that goes
    against the glossary: a word it lists under _Avoid_ used for that concept, or another word for a concept it has a
    term for. Quote the line and name the glossary's term, or say "no glossary conflicts".

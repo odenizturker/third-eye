@@ -617,6 +617,20 @@ test("headings are read as CommonMark reads them", () => {
   fails({ [MODULE]: replace("# Purpose", "#Purpose") }, /missing section "# Purpose"/);
 });
 
+test("types and the lines that name other entry points", () => {
+  const types = "# Types\n\n```ts\ntype OrderState = \"placed\" | \"delivered\"\n```\n\n# Endpoints";
+  assert.equal(run({ [ENTRY_POINTS]: replace("# Endpoints", types) }).status, 0);
+  fails({ [ENTRY_POINTS]: replace("# Endpoints", "# Types\n\nOrderState is placed or delivered.\n\n# Endpoints") }, /section "# Types" must hold the types in a fenced code block/);
+  fails({ [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Screens\n\nNone.\n\n# Types\n\n```ts\ntype A = string\n```") }, /section "# Types" must be the first/);
+  const screen = (calls) => replace("# Screens\n\nNone.", `# Screens\n\n## \`order/:orderId\`\n\n${calls}`);
+  assert.equal(run({ [ENTRY_POINTS]: screen("Calls: `POST /orders/{orderId}/refunds`") }).status, 0);
+  fails({ [ENTRY_POINTS]: screen("Calls: `GET /orders/{orderId}`") }, /Calls: names "GET \/orders\/\{orderId\}", which is no "##" heading in any entry points file/);
+  fails({ [ENTRY_POINTS]: screen("Calls: the refund endpoint") }, /Calls: names no entry point/);
+  fails({ [ENTRY_POINTS]: screen("Sent by: `Mark delivered`, once.") }, /Sent by: names "Mark delivered"/);
+  // Inside a code block, the line is code.
+  assert.equal(run({ [ENTRY_POINTS]: screen("```ts\nCalls: `GET /nowhere`\n```") }).status, 0);
+});
+
 test("a flow has no heading", () => {
   fails(
     { [ENTRY_POINTS]: replace("```mermaid", "## Flow\n\n```mermaid") },
@@ -634,9 +648,21 @@ test("stores", () => {
   );
   fails({ [DATA]: replace("-- orders.partial_refund_allowed", "-- orders.gift_card_refund") }, /Stores: names orders\.gift_card_refund, which is retired/);
   // A name whose first part is no domain is no rule reference.
-  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references customers.accounts (id),") }).status, 0);
+  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references customers.accounts (id) on delete cascade,") }).status, 0);
   // In code, only comments are read: a schema-qualified name is no rule reference.
-  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references orders.order_items (id),") }).status, 0);
+  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references orders.order_items (id) on delete cascade,") }).status, 0);
+  // In SQL, a reference says what a deletion does to it.
+  fails(
+    { [DATA]: replace("uuid primary key,", "uuid primary key references order_items (id),  -- on delete is said elsewhere") },
+    /Stores: "id {12}uuid primary key references order_items \(id\)," references a table without saying what a deletion does/,
+  );
+  // Stores grouped by place, with a client's storage in another language.
+  assert.equal(
+    run({
+      [DATA]: replace("# Facts", "## `mobile` storage\n\n```ts\n// key \"draftOrder\": removed once the order is placed\ntype DraftOrder = { references: string[] }\n```\n\n# Facts"),
+    }).status,
+    0,
+  );
   // A deprecated spec's rules may stay named until architecture removes it.
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: deprecated\n");
   const unowned = { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, ""), [MODULE]: replace(MODULE_ROW, "") };
@@ -777,6 +803,8 @@ test("the example tickets in the FORMAT doc still pass", () => {
     [REFUND]: block("to-tickets/FORMAT.md", "```markdown", "## Local tickets"),
   });
   assert.equal(status, 0, output);
+  const stopped = runTickets({ [REFUND]: block("to-tickets/FORMAT.md", "```markdown", "A ticket the implementer stopped on:") });
+  assert.equal(stopped.status, 0, stopped.output);
 });
 
 test("every rule that needs work is closed by exactly one ticket", () => {
@@ -851,10 +879,16 @@ test("blocking edges", () => {
 
 test("ticket files", () => {
   ticketsFail({ [GATE]: (content) => `${content}\nCreate a check script in package.json.\n` }, /has a body: a ticket is its frontmatter only/);
-  ticketsFail({ [GATE]: replace("status: open", "status: done") }, /status must be open or in-progress/);
+  ticketsFail({ [GATE]: replace("status: open", "status: done") }, /status must be one of open, in-progress, needs-architecture/);
   ticketsFail({ [GATE]: replace("type: Ticket", "type: Task") }, /type must be Ticket/);
   ticketsFail({ [GATE]: null, "docs/tickets/gate.md": TICKETS[GATE], [REFUND]: replace("blocked_by: [01-set-up-the-gate]\n", "") }, /must be named <NN>-<slug>\.md/);
   ticketsFail({ [REFUND]: replace("closes: [orders.refund_window, orders.partial_refund_allowed]", "closes: orders.refund_window") }, /closes must be a list/);
+});
+
+test("a ticket the implementer stopped on says why", () => {
+  assert.equal(runTickets({ [REFUND]: replace("status: open", 'status: needs-architecture\nreason: "No result for a gift card order."') }).status, 0);
+  ticketsFail({ [REFUND]: replace("status: open", "status: needs-architecture") }, /status is needs-architecture, so reason must say what the contract lacks/);
+  ticketsFail({ [REFUND]: replace("status: open", "status: open\nreason: just because") }, /reason belongs only to status: needs-architecture/);
 });
 
 test("an architected guardrails file needs a gate ticket", () => {
