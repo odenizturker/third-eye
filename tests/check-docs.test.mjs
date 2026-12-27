@@ -593,6 +593,9 @@ test("an owner cell may link to entry points or operations of another file", () 
   assert.equal(run({ [ENTRY_POINTS]: entryPointRow("`POST /orders/{orderId}/refunds`, [`evaluateRefund`](refund-policy.md)") }).status, 0);
   // The path is read from the file holding the row; a trailing argument list and its commas are left out.
   assert.equal(run({ [ENTRY_POINTS]: entryPointRow("`POST /orders/{orderId}/refunds`, [`evaluateRefund(request, at)`](../orders/refund-policy.md)") }).status, 0);
+  // A screen route may hold brackets of its own.
+  const screen = replace("# Screens\n\nNone.", "# Screens\n\n## `orders/[orderId]`\n\nCalls: `POST /orders/{orderId}/refunds`");
+  assert.equal(run({ [ENTRY_POINTS]: screen, [MODULE]: moduleRow("`evaluateRefund`, [`orders/[orderId]`](entry-points.md)") }).status, 0);
   // The file holding the row still owns the rule: the linked file does not.
   const { output } = run({ [MODULE]: moduleRow("`evaluateRefund`, [`POST /orders/{orderId}/refunds`](entry-points.md)") }, ["coverage"]);
   assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund, POST \/orders\/\{orderId\}\/refunds \(orders\/entry-points\.md\) \|/);
