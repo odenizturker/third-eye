@@ -87,7 +87,7 @@ Only offer to create a decision file for a **system-wide** decision, and only wh
 2. **Surprising without context**: a future reader will wonder "why did they do it this way?"
 3. **The result of a real trade-off**: there were genuine alternatives and you picked one for specific reasons
 
-If any of the three is missing, skip the decision file. A decision that concerns a single module is left for `to-architecture`, which records it in that module's doc. Use the format in [DECISION-FORMAT.md](./DECISION-FORMAT.md).
+If any of the three is missing, skip the decision file. A decision that concerns a single entry point or shared module is left for `to-architecture`, which records it in that doc. Use the format in [DECISION-FORMAT.md](./DECISION-FORMAT.md).
 
 ---
 

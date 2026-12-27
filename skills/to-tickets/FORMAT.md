@@ -23,15 +23,16 @@ Everything an implementer needs follows from the rules a ticket closes:
 - **What to build:** each rule's statement and examples in its spec. The spec's `pending` map says whether the rule is
   `new`, `changed` or `retired`; with no `pending` map every rule is new, and in a deprecated spec every rule is
   retired.
-- **The contract:** the doc of the module that owns the rule, found through the Rules owned tables (`check-docs`'s
-  `coverage` command prints them), and the docs of the modules it links as dependencies.
+- **The contract:** the entry point or shared module that owns the rule, found through the Rules owned tables
+  (`check-docs`'s `coverage` command prints them), the data file of its domain, and the shared modules, stores and
+  flow that its entry point names. Everything behind them is the implementer's.
 - **Where the code goes and how it is checked:** the Layout and Gate sections of `docs/architecture/guardrails.md`.
 
 ## Done
 
 The same for every ticket, so it is written here once and never on a ticket:
 
-- For every rule the ticket closes, each example in the spec has a test at the seam named in Rules owned, titled
+- For every rule the ticket closes, each example in the spec has a test at the owner named in Rules owned, titled
   `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples that state this feature's outcome. A
   pointer (`situation → see [<spec>](...)`, see to-spec's FORMAT.md) is tested with the rule it points to.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
@@ -45,10 +46,10 @@ project root.
 
 | Kind           | When                                                                                                               | Subject                                  |
 |----------------|--------------------------------------------------------------------------------------------------------------------|------------------------------------------|
-| `gate`         | The gate command, the protected files or the banned markers in the guardrails file are not in place yet            | `docs/architecture/guardrails.md`        |
-| `prefactor`    | Existing code has to be reshaped before a slice can land: make the change easy, then make the easy change          | The module doc the code is moved towards |
-| `architecture` | An architecture-only change with no rule behind it: merging modules, introducing a port, a step of a wide refactor | The module or decision doc that changed  |
-| `removal`      | A module or decision is marked for removal                                                                         | The doc with `status: deprecated`        |
+| `gate`         | The gate command, the protected files or the banned markers in the guardrails file are not in place yet; in a new project this ticket creates them, and its pull request is the user's approval | `docs/architecture/guardrails.md` |
+| `prefactor`    | Existing code has to be reshaped before a slice can land: make the change easy, then make the easy change | The architecture doc the code is moved towards |
+| `architecture` | An architecture-only change with no rule behind it: splitting a table, merging two endpoints, a step of a wide refactor | The data, entry points, shared module or decision doc that changed |
+| `removal`      | A shared module or decision is marked for removal, or the code has an entry point, store or column the docs no longer list | The doc with `status: deprecated`, or the data or entry points file it was deleted from |
 
 Anything else closes at least one rule. In particular there is no ticket for building a layer ("create the
 repositories", "set up the controllers"): new infrastructure is built by the first slice that needs it.
@@ -119,6 +120,6 @@ The check holds for every draft:
 - Every rule a ticket closes exists and needs work: its spec is `architected` or `ticketed`, and the rule is in the
   `pending` map when there is one.
 - A ticket closes rules or has a `kind` and `subject`, never both and never neither. A `gate` ticket's subject is the
-  guardrails file; a `removal` ticket's subject is marked for removal.
+  guardrails file; a `removal` ticket's subject is marked for removal, or is a data or entry points file.
 - Every `blocked_by` entry is another ticket in the draft or an issue number, and the blocking edges form no cycle.
 - If the guardrails file is `architected`, the draft holds a `gate` ticket.

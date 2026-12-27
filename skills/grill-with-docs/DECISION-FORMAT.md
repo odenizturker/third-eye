@@ -54,7 +54,7 @@ okf_version: "0.2"
 
 ## When to offer a decision file
 
-Only for a **system-wide** decision. A decision that concerns a single module belongs in that module's doc, which `to-architecture` writes.
+Only for a **system-wide** decision. A decision that concerns a single entry point or shared module belongs in that doc, which `to-architecture` writes.
 
 All three of these must also be true:
 

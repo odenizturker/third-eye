@@ -24,7 +24,7 @@ It is built on two vocabularies:
 - If the user named a direction (a module, a domain, a pain point), take it, and skip the inference below.
 - Otherwise, walk back a good stretch of the commit history (`git log --oneline`) to find the codebase's hot spots, the files and areas that keep coming up, and let those paths pull your attention first. If the changes are scattered with no clear hot spot, widen the net.
 
-Read the glossary, `docs/architecture/index.md`, the decision files it lists, and the module docs for the areas you're scanning. Decision files and module docs record choices this survey does not re-litigate lightly.
+Read the glossary, `docs/architecture/index.md`, the decision files it lists, and the data, entry points and shared module docs for the areas you're scanning. They record choices this survey does not re-litigate lightly; how the code behind the contracts is split into modules is not among them.
 
 Then spawn a sub-agent with a fresh context window to walk the code. Don't follow rigid heuristics; explore organically and note where you experience friction:
 
@@ -44,7 +44,7 @@ The report uses **Tailwind via CDN** for layout and styling, and **Mermaid via C
 
 For each candidate, render a card with:
 
-- **Modules**: the modules involved, by their module-doc names where they have one, with their files
+- **Modules**: the modules involved, by their shared-module doc names where they have one, with their files
 - **Problem**: why the current architecture is causing friction
 - **Solution**: plain English description of what would change
 - **Benefits**: explained in terms of locality and leverage, and how tests would improve
@@ -53,7 +53,7 @@ For each candidate, render a card with:
 
 End the report with a **Top recommendation** section: which candidate you'd tackle first and why.
 
-**Doc conflicts**: if a candidate contradicts a decision file or a module doc, only surface it when the friction is real enough to warrant reopening that decision. Mark it clearly in the card (e.g. _"contradicts [persistence](…), but worth reopening because…"_). Don't list every theoretical refactor the docs rule out.
+**Doc conflicts**: if a candidate contradicts a decision file or an architecture doc, only surface it when the friction is real enough to warrant reopening that decision. Mark it clearly in the card (e.g. _"contradicts [persistence](…), but worth reopening because…"_). Don't list every theoretical refactor the docs rule out.
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
 

@@ -87,12 +87,12 @@ okf_version: "0.2"
 
 # Guardrails
 
-* [Guardrails](guardrails.md) - The gate command, where modules live, and what only the user may change.
+* [Guardrails](guardrails.md) - The gate command, where each domain's code lives, and what only the user may change.
 `,
   "docs/architecture/guardrails.md": `---
 type: Guardrails
 title: Guardrails
-description: The gate command, where modules live, and what only the user may change.
+description: The gate command, where each domain's code lives, and what only the user may change.
 status: stable
 lifecycle: architected
 ${STAMP}
@@ -106,9 +106,9 @@ Type checking, linting and every test.
 
 # Layout
 
-\`src/<domain>/<module>/\`
+\`src/<domain>/\`
 
-Other modules import a module only through its index file.
+Other domains reach a domain only through its index file.
 
 # Protected
 
@@ -136,47 +136,69 @@ One database keeps operations simple; a schema per domain keeps ownership visibl
 `,
   "docs/architecture/orders/index.md": `# Orders
 
+* [Orders data](data.md) - What the Orders domain stores.
+* [Orders entry points](entry-points.md) - Every way into the Orders domain.
 * [Refund policy](refund-policy.md) - Decides whether a refund request is accepted.
-* [Order lifecycle](order-lifecycle.md) - Owns an order's states.
 `,
-  "docs/architecture/orders/order-lifecycle.md": `---
-type: Module
-title: Order lifecycle
-description: Owns an order's states.
+  "docs/architecture/orders/data.md": `---
+type: Data
+title: Orders data
+description: What the Orders domain stores.
 status: stable
 lifecycle: architected
 ${STAMP}
 ---
 
-# Purpose
+# Stores
 
-Owns an order's states and the transitions between them.
-
-# Interface
-
-\`\`\`ts
-placeOrder(order: NewOrder): OrderId
+\`\`\`sql
+create table refunds (
+  id            uuid primary key,
+  order_item_id uuid not null unique  -- orders.partial_refund_allowed
+);
 \`\`\`
 
-# Seam and dependencies
+# Facts
 
-**Seam:** \`placeOrder\`.
+- The refunds of an order never add up to more than was paid for it.
+`,
+  "docs/architecture/orders/entry-points.md": `---
+type: EntryPoints
+title: Orders entry points
+description: Every way into the Orders domain.
+status: stable
+lifecycle: architected
+${STAMP}
+---
 
-| Dependency | Category | Adapters |
-| --- | --- | --- |
-| Order store | Local-substitutable | Production: Postgres. Tests: the in-memory store. |
+# Endpoints
 
-# Data
+## \`POST /orders/{orderId}/refunds\`
 
-Owns orders.
+Signed-in customers, for their own orders.
+
+\`\`\`ts
+type RequestRefundBody = { items: OrderItemId[] }
+\`\`\`
+
+- Items already refunded reject the whole request.
+
+\`\`\`mermaid
+sequenceDiagram
+  participant App
+  participant E as POST /orders/{orderId}/refunds
+  App->>E: items
+\`\`\`
+
+# Screens
+
+None.
 
 # Rules owned
 
-None.
-
-# Left to implementation
-
-None.
+| Rule | Entry point |
+| --- | --- |
+| \`orders.partial_refund_allowed\` | \`POST /orders/{orderId}/refunds\` |
 `,
   "docs/architecture/orders/refund-policy.md": `---
 type: Module
@@ -189,7 +211,7 @@ ${STAMP}
 
 # Purpose
 
-Owns every rule about refunds.
+Owns every rule about whether a refund is accepted, for every entry point that takes one.
 
 # Interface
 
@@ -198,36 +220,21 @@ Owns every rule about refunds.
 evaluateRefund(request: RefundRequest): RefundDecision
 \`\`\`
 
-# Seam and dependencies
-
-**Seam:** \`evaluateRefund\`.
-
-| Dependency | Category | Adapters |
-| --- | --- | --- |
-| [Order lifecycle](/orders/order-lifecycle.md) | In-process | None. |
-
-# Data
-
-None.
-
 # Rules owned
 
 | Rule | Seam |
 | --- | --- |
 | \`orders.refund_window\` | \`evaluateRefund\` |
-| \`orders.partial_refund_allowed\` | \`evaluateRefund\` |
-
-# Left to implementation
-
-None.
 `,
 };
 
 const SPEC = "docs/specs/orders/partial-refund.md";
 const MODULE = "docs/architecture/orders/refund-policy.md";
-const LIFECYCLE = "docs/architecture/orders/order-lifecycle.md";
+const ENTRY_POINTS = "docs/architecture/orders/entry-points.md";
+const DATA = "docs/architecture/orders/data.md";
 const GUARDRAILS = "docs/architecture/guardrails.md";
-const DEPENDENCY = "| [Order lifecycle](/orders/order-lifecycle.md) | In-process | None. |";
+const ENTRY_POINT_ROW = "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds` |\n";
+const MODULE_ROW = "| `orders.refund_window` | `evaluateRefund` |\n";
 
 // Writes VALID with the given edits applied and runs the script on it.
 // An edit is either new file content or a function from the old content to the new.
@@ -274,7 +281,7 @@ function block(file, opening, after = "") {
 test("accepts docs that follow both formats", () => {
   const { status, output } = run();
   assert.equal(status, 0, output);
-  assert.match(output, /OK \(1 specs, 2 rules, 2 modules, 1 decisions\)/);
+  assert.match(output, /OK \(1 specs, 2 rules, 1 architected domains, 1 shared modules, 1 decisions\)/);
 });
 
 test("has nothing to check in a project without docs", () => {
@@ -295,20 +302,32 @@ test("the example files in the FORMAT docs still pass", () => {
       .replace(/# Retired[\s\S]*/, "")
       .replace("lifecycle: architected", "lifecycle: draft")
       .replace("Customers can get money back for some items.", "Customers can cancel an order before it ships."),
+    // The other rules the architecture examples own.
+    "docs/specs/orders/order-delivery.md": VALID[SPEC]
+      .replace(/pending:\n.*\n.*\n/, "")
+      .replace(
+        /## refund_window[\s\S]*# Out of scope/,
+        "## delivery_notice\nA customer is told when an order is delivered.\n- Order delivered → notified\n\n" +
+          "## stale_cart\nA cart left alone for a day is emptied.\n- Untouched for 25 hours → emptied\n\n" +
+          "## order_privacy\nOnly the customer who placed an order sees it.\n- Another customer asks → not found\n\n# Out of scope",
+      )
+      .replace("Rules: refund_window, partial_refund_allowed", "Rules: delivery_notice, stale_cart, order_privacy")
+      .replace(/# Retired[\s\S]*/, "")
+      .replace("Customers can get money back for some items.", "Customers follow an order until it arrives."),
     ...withSpec("order-placement"),
     "docs/specs/orders/index.md": `# Orders
 
 * [Partial refund](partial-refund.md) - Customers can get money back for some of the items in a delivered order.
 * [Order cancellation](order-cancellation.md) - Customers can cancel an order before it ships.
+* [Order delivery](order-delivery.md) - Customers follow an order until it arrives.
 * [order-placement](order-placement.md) - The order-placement feature.
 `,
-    [MODULE]: block("to-architecture/FORMAT.md", "````markdown"),
+    [DATA]: block("to-architecture/FORMAT.md", "````markdown", "## Data file"),
+    [ENTRY_POINTS]: block("to-architecture/FORMAT.md", "````markdown", "## Entry points file"),
+    [MODULE]: null,
+    "docs/architecture/orders/order-visibility.md": block("to-architecture/FORMAT.md", "````markdown", "## Shared module file"),
     [GUARDRAILS]: block("to-architecture/FORMAT.md", "```markdown", "## Guardrails file"),
-    "docs/architecture/orders/index.md": `# Orders
-
-* [Refund policy](refund-policy.md) - Decides whether a refund request is accepted and for how much.
-* [Order lifecycle](order-lifecycle.md) - Owns an order's states.
-`,
+    "docs/architecture/orders/index.md": block("to-architecture/FORMAT.md", "```markdown", "`docs/architecture/<domain>/index.md`:"),
   });
   assert.equal(status, 0, output);
 });
@@ -380,50 +399,90 @@ test("links and indexes", () => {
   fails({ "docs/specs/orders/index.md": (content) => `---\ntitle: Orders\n---\n\n${content}` }, /only the bundle root index carries any/);
 });
 
-test("module docs", () => {
-  fails({ [MODULE]: replace("# Data\n\nNone.\n\n", "") }, /missing section "# Data"/);
-  fails({ [MODULE]: replace("lifecycle: architected", "lifecycle: draft") }, /lifecycle must be one of architected, ticketed, implemented/);
-  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |", "| `refund_window` | `evaluateRefund` |") }, /not a rule reference of the form <domain>\.<rule_name>/);
-  fails({ [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |", "| `orders.refund_window` | |") }, /orders\.refund_window has no seam/);
-  fails({ "docs/architecture/persistence.md": replace("type: Decision", "type: Module") }, /type must be Decision/);
+test("domain folders", () => {
+  fails({ [DATA]: null }, /orders\/data\.md: is missing: every domain folder has a data file and an entry points file/);
+  fails({ [ENTRY_POINTS]: null }, /orders\/entry-points\.md: is missing: every domain folder has a data file and an entry points file/);
   fails(
     { "docs/architecture/billing/index.md": "# Billing\n", "docs/architecture/index.md": replace("# Decisions", "* [Billing](billing/) - Billing\n\n# Decisions") },
     /is not a domain under docs\/specs/,
   );
+  // The shared/ folder of the old format is no domain either.
+  fails(
+    { "docs/architecture/shared/index.md": "# Shared\n", "docs/architecture/index.md": replace("# Decisions", "* [Shared](shared/) - Shared\n\n# Decisions") },
+    /shared: is not a domain under docs\/specs/,
+  );
+  fails({ "docs/architecture/persistence.md": replace("type: Decision", "type: Module") }, /type must be Decision/);
+});
+
+test("data files", () => {
+  fails({ [DATA]: replace("type: Data", "type: Module") }, /data\.md: type must be Data/);
+  fails({ [DATA]: replace(/# Facts[\s\S]*/, "") }, /data\.md: missing section "# Facts"/);
+  fails({ [DATA]: replace("# Facts", "# Indexes\n\nNone.\n\n# Facts") }, /unexpected section "# Indexes"/);
+  fails({ [DATA]: replace("lifecycle: architected", "lifecycle: draft") }, /lifecycle must be one of architected, ticketed, implemented/);
+});
+
+test("entry points files", () => {
+  fails({ [ENTRY_POINTS]: replace("type: EntryPoints", "type: Module") }, /entry-points\.md: type must be EntryPoints/);
+  fails({ [ENTRY_POINTS]: replace(/# Rules owned[\s\S]*/, "") }, /entry-points\.md: missing section "# Rules owned"/);
+  fails({ [ENTRY_POINTS]: (content) => `${content}\n# Jobs\n\nNone.\n` }, /section "# Rules owned" must be the last/);
+  fails({ [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Screens\n\nThe order screen.") }, /section "# Screens" has no entry point/);
+  fails({ [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Screens") }, /section "# Screens" is empty/);
+  fails({ [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Endpoints\n\nNone.") }, /a section appears more than once/);
+  fails(
+    { [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Screens\n\n## `POST /orders/{orderId}/refunds`") },
+    /entry point POST \/orders\/\{orderId\}\/refunds appears more than once/,
+  );
+  fails(
+    { [ENTRY_POINTS]: replace("| `POST /orders/{orderId}/refunds` |\n", "| `POST /orders/{orderId}/returns` |\n") },
+    /Rules owned: orders\.partial_refund_allowed names the entry point "POST \/orders\/\{orderId\}\/returns", which is not a "##" heading in this file/,
+  );
+  fails({ [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | |\n") }, /orders\.partial_refund_allowed has no entry point/);
+  // Backticks do not count when the row is matched with its heading.
+  assert.equal(run({ [ENTRY_POINTS]: replace("| `POST /orders/{orderId}/refunds` |\n", "| POST /orders/{orderId}/refunds |\n") }).status, 0);
+  // A heading inside a code block is no entry point.
+  fails(
+    {
+      [ENTRY_POINTS]: (content) =>
+        replace("`POST /orders/{orderId}/refunds` |\n", "Close stale carts |\n")(replace("App->>E: items", "App->>E: items\n## Close stale carts")(content)),
+    },
+    /names the entry point "Close stale carts", which is not a "##" heading/,
+  );
+});
+
+test("shared module files", () => {
+  fails({ [MODULE]: replace("# Rules owned", "# Seam and dependencies\n\nNo dependencies.\n\n# Rules owned") }, /unexpected section "# Seam and dependencies"/);
+  fails({ [MODULE]: replace(/# Purpose\n\n.*\n\n/, "") }, /missing section "# Purpose"/);
+  fails({ [MODULE]: replace("lifecycle: architected", "lifecycle: draft") }, /lifecycle must be one of architected, ticketed, implemented/);
+  fails({ [MODULE]: replace(MODULE_ROW, "| `refund_window` | `evaluateRefund` |\n") }, /not a rule reference of the form <domain>\.<rule_name>/);
+  fails({ [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | |\n") }, /orders\.refund_window has no seam/);
+  fails({ [MODULE]: replace(MODULE_ROW, `${MODULE_ROW}${MODULE_ROW}`) }, /Rules owned lists orders\.refund_window more than once/);
 });
 
 test("operation names", () => {
   fails({ [MODULE]: replace("evaluateRefund(request", "evaluate(request") }, /operation `evaluate` is a single word/);
   fails({ [MODULE]: replace("evaluateRefund(request", "refunds(request") }, /operation `refunds` is a single word/);
-  fails({ [LIFECYCLE]: replace("placeOrder(order", "export async function place<T>(order") }, /operation `place` is a single word/);
-  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order", "place_order(order") }).status, 0);
-  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order", "placeOrder<T>(order") }).status, 0);
+  fails({ [MODULE]: replace("evaluateRefund(request", "export async function evaluate<T>(request") }, /operation `evaluate` is a single word/);
+  assert.equal(run({ [MODULE]: replace("evaluateRefund(request", "evaluate_refund(request") }).status, 0);
+  assert.equal(run({ [MODULE]: replace("evaluateRefund(request", "evaluateRefund<T>(request") }).status, 0);
   // Only a signature that starts a line is an operation: a member of a type is not.
-  assert.equal(run({ [LIFECYCLE]: replace("placeOrder(order: NewOrder): OrderId", "placeOrder(order: NewOrder): OrderId\n\ntype Listener = {\n  handle(order: NewOrder): void\n}") }).status, 0);
+  assert.equal(
+    run({ [MODULE]: replace("): RefundDecision", "): RefundDecision\n\ntype Listener = {\n  handle(request: RefundRequest): void\n}") }).status,
+    0,
+  );
   // A module marked for removal is not renamed first.
-  const removed = run({ [LIFECYCLE]: (content) => content.replace("status: stable", "status: deprecated").replace("placeOrder(order", "place(order") });
+  const removed = run({ [MODULE]: (content) => content.replace("status: stable", "status: deprecated").replace("evaluateRefund(request", "evaluate(request") });
   assert.doesNotMatch(removed.output, /is a single word/);
-});
-
-test("dependencies", () => {
-  fails({ [MODULE]: replace("**Seam:** `evaluateRefund`.", "Tested at `evaluateRefund`.") }, /has no "\*\*Seam:\*\*" line/);
-  fails({ [MODULE]: replace("| In-process | None. |", "| Internal | None. |") }, /dependency Order lifecycle: category must be/);
-  fails({ [MODULE]: replace("| In-process | None. |", "| In-process | |") }, /dependency Order lifecycle has no adapters/);
-  fails({ [MODULE]: replace(/\| Dependency[\s\S]*None\. \|\n/, "") }, /lists no dependencies/);
-  assert.equal(run({ [MODULE]: replace(/\| Dependency[\s\S]*None\. \|\n/, "No dependencies.\n") }).status, 0);
-  fails({ [MODULE]: replace(DEPENDENCY, `${DEPENDENCY}\n${DEPENDENCY}`) }, /dependency Order lifecycle is listed more than once/);
-  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/orders/refund-policy.md") }, /lists itself as a dependency/);
-  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/persistence.md") }, /links to something that is not a module doc/);
-  fails({ [MODULE]: replace("/orders/order-lifecycle.md", "/orders/nowhere.md") }, /points at nothing/);
-  fails({ [LIFECYCLE]: replace("status: stable", "status: deprecated") }, /dependency Order lifecycle is marked for removal/);
+  // The types of an entry point are no operations.
+  assert.equal(run({ [ENTRY_POINTS]: replace("type RequestRefundBody", "refund(body: RequestRefundBody): void\ntype RequestRefundBody") }).status, 0);
 });
 
 test("guardrails file", () => {
-  fails({ [GUARDRAILS]: null }, /guardrails\.md: is missing: once there is a module doc/);
+  fails({ [GUARDRAILS]: null }, /guardrails\.md: is missing: once a domain is architected/);
   fails({ [GUARDRAILS]: replace("type: Guardrails", "type: Decision") }, /type must be Guardrails/);
   fails({ [GUARDRAILS]: replace("# Review only\n\nNone.\n", "") }, /missing section "# Review only"/);
   fails({ [GUARDRAILS]: replace("`pnpm check`\n\n", "") }, /Gate: the first line must be the gate command/);
-  fails({ [GUARDRAILS]: replace("`src/<domain>/<module>/`", "`src/`") }, /Layout: the first line must be the path pattern/);
+  fails({ [GUARDRAILS]: replace("`src/<domain>/`", "`src/`") }, /Layout: the first line must be the path pattern for a domain's code/);
+  fails({ [GUARDRAILS]: replace("`src/<domain>/`", "`src/<module>/`") }, /with <domain> in it/);
   fails({ [GUARDRAILS]: replace("- `biome.json`: the lint rules.", "- biome.json") }, /Protected: "- biome\.json" must start with a path or glob in backticks/);
   fails({ [GUARDRAILS]: replace("- `docs/architecture/guardrails.md`\n", "") }, /the guardrails protect themselves/);
   fails({ [GUARDRAILS]: replace("- `@ts-ignore`", "- ts-ignore comments") }, /must start with the marker in backticks/);
@@ -432,43 +491,50 @@ test("guardrails file", () => {
 });
 
 test("rule ownership", () => {
-  const unowned = replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", "");
-  fails({ [MODULE]: unowned }, /rule orders\.partial_refund_allowed is owned by no module/);
-  fails({ [MODULE]: replace("orders.partial_refund_allowed", "orders.no_such_rule") }, /there is no rule orders\.no_such_rule/);
-  fails({ [MODULE]: replace("orders.partial_refund_allowed", "orders.gift_card_refund") }, /orders\.gift_card_refund is retired/);
+  fails({ [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "") }, /rule orders\.partial_refund_allowed is owned by no entry point or shared module/);
+  fails({ [MODULE]: replace(MODULE_ROW, "") }, /rule orders\.refund_window is owned by no entry point or shared module/);
+  fails({ [ENTRY_POINTS]: replace("orders.partial_refund_allowed", "orders.no_such_rule") }, /entry-points\.md: Rules owned: there is no rule orders\.no_such_rule/);
+  fails({ [MODULE]: replace("orders.refund_window", "orders.no_such_rule") }, /refund-policy\.md: Rules owned: there is no rule orders\.no_such_rule/);
+  fails({ [ENTRY_POINTS]: replace("orders.partial_refund_allowed", "orders.gift_card_refund") }, /orders\.gift_card_refund is retired/);
+  // Owned by an entry point and by a shared module.
+  fails(
+    { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, `${ENTRY_POINT_ROW}| \`orders.refund_window\` | \`POST /orders/{orderId}/refunds\` |\n`) },
+    /rule orders\.refund_window is owned 2 times \(docs\/architecture\/orders\/entry-points\.md, docs\/architecture\/orders\/refund-policy\.md\)/,
+  );
+  // Owned by two shared modules.
   fails(
     {
       "docs/architecture/orders/second.md": VALID[MODULE],
       "docs/architecture/orders/index.md": replace("accepted.\n", "accepted.\n* [Second](second.md) - Decides whether a refund request is accepted.\n"),
     },
-    /rule orders\.refund_window is owned by 2 modules/,
+    /rule orders\.refund_window is owned 2 times/,
   );
 });
 
 test("a draft spec's new rules wait for architecture, unless the spec is in scope", () => {
   const edits = {
     [SPEC]: replace("lifecycle: architected", "lifecycle: draft"),
-    [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", ""),
+    [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, ""),
   };
   assert.equal(run(edits).status, 0);
-  fails(edits, /rule orders\.partial_refund_allowed is owned by no module/, ["check", "--in-scope", SPEC]);
+  fails(edits, /rule orders\.partial_refund_allowed is owned by no entry point or shared module/, ["check", "--in-scope", SPEC]);
 
   // A changed rule was owned before the change, so it stays owned while the spec is draft.
-  fails(
-    { ...edits, [MODULE]: replace("| `orders.refund_window` | `evaluateRefund` |\n", "") },
-    /rule orders\.refund_window is owned by no module/,
-  );
+  fails({ ...edits, [MODULE]: replace(MODULE_ROW, "") }, /rule orders\.refund_window is owned by no entry point or shared module/);
 });
 
-test("a deprecated module does not count as an owner", () => {
-  fails({ [MODULE]: replace("status: stable", "status: deprecated") }, /rule orders\.refund_window is owned by no module/);
+test("a deprecated shared module does not count as an owner", () => {
+  fails({ [MODULE]: replace("status: stable", "status: deprecated") }, /rule orders\.refund_window is owned by no entry point or shared module/);
 });
 
-test("coverage prints the rule to module to seam table", () => {
-  const { status, output } = run({ [MODULE]: replace("| `orders.partial_refund_allowed` | `evaluateRefund` |\n", "") }, ["coverage", "orders"]);
+test("coverage prints the rule to owner to tested-at table", () => {
+  const { status, output } = run({ [MODULE]: replace(MODULE_ROW, "") }, ["coverage", "orders"]);
   assert.equal(status, 0, output);
-  assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund \|/);
-  assert.match(output, /\| `orders\.partial_refund_allowed` \| UNOWNED \| - \|/);
+  assert.match(output, /\| Rule \| Owner \| Tested at \|/);
+  assert.match(output, /\| `orders\.partial_refund_allowed` \| orders\/entry-points\.md \| POST \/orders\/\{orderId\}\/refunds \|/);
+  assert.match(output, /\| `orders\.refund_window` \| UNOWNED \| - \|/);
+  const shared = run({}, ["coverage"]);
+  assert.match(shared.output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund \|/);
 });
 
 // Another spec in the orders domain, listed in its index, with the given needs and lifecycle.
@@ -632,10 +698,10 @@ test("a ticket only closes rules that need work", () => {
 
 test("a deprecated spec's rules are all closed as retired", () => {
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: architected\n");
-  const unowned = replace(/\| Rule \| Seam \|[\s\S]*`evaluateRefund` \|\n/, "None.\n");
-  assert.equal(runTickets({ [SPEC]: deprecated, [MODULE]: unowned }).status, 0);
+  const unowned = { [MODULE]: replace(/\| Rule \| Seam \|[\s\S]*/, "None.\n"), [ENTRY_POINTS]: replace(/\| Rule \| Entry point \|[\s\S]*/, "None.\n") };
+  assert.equal(runTickets({ [SPEC]: deprecated, ...unowned }).status, 0);
   ticketsFail(
-    { [SPEC]: deprecated, [MODULE]: unowned, [REFUND]: replace(", orders.partial_refund_allowed", "") },
+    { [SPEC]: deprecated, ...unowned, [REFUND]: replace(", orders.partial_refund_allowed", "") },
     /rule orders\.partial_refund_allowed is closed by no ticket/,
   );
 });
@@ -645,9 +711,18 @@ test("tickets that close no rule", () => {
   ticketsFail({ [EXTRA]: ticket("kind: layer\nsubject: docs/architecture/persistence.md") }, /There is no ticket for building a layer/);
   ticketsFail({ [REFUND]: replace("blocked_by:", "kind: prefactor\nblocked_by:") }, /closes rules, so it has no kind and no subject/);
   ticketsFail({ [GATE]: replace("docs/architecture/guardrails.md", "docs/architecture/persistence.md") }, /a gate ticket's subject is/);
-  ticketsFail({ [EXTRA]: ticket(`kind: removal\nsubject: ${LIFECYCLE}`) }, /must be marked for removal/);
+  ticketsFail({ [EXTRA]: ticket(`kind: removal\nsubject: ${MODULE}`) }, /a removal ticket's subject is a data or entry points file, or a shared module or decision marked for removal/);
+  ticketsFail({ [EXTRA]: ticket(`kind: removal\nsubject: docs/architecture/persistence.md`) }, /marked for removal/);
+  // A removed entry point, store or column is deleted from its file, which is the subject.
+  assert.equal(runTickets({ [EXTRA]: ticket(`kind: removal\nsubject: ${ENTRY_POINTS}`) }).status, 0);
+  assert.equal(runTickets({ [EXTRA]: ticket(`kind: removal\nsubject: ${DATA}`) }).status, 0);
+  // A shared module marked for removal is a removal ticket's subject, and owns nothing any more.
+  assert.equal(
+    runTickets({ [EXTRA]: ticket(`kind: removal\nsubject: ${MODULE}`), [MODULE]: replace("status: stable", "status: deprecated"), [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, `${ENTRY_POINT_ROW}| \`orders.refund_window\` | \`POST /orders/{orderId}/refunds\` |\n`) }).status,
+    0,
+  );
   ticketsFail({ [EXTRA]: ticket(`kind: architecture\nsubject: ${SPEC}`) }, /subject must be an architecture doc/);
-  assert.equal(runTickets({ [EXTRA]: ticket(`kind: prefactor\nsubject: ${LIFECYCLE}`) }).status, 0);
+  assert.equal(runTickets({ [EXTRA]: ticket(`kind: prefactor\nsubject: ${MODULE}`) }).status, 0);
 });
 
 test("blocking edges", () => {
