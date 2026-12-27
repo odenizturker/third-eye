@@ -249,8 +249,14 @@ Every hour, on the hour, UTC. When a run is still going as the next one is due, 
 - **Rules owned**, always last: every rule that an entry point of this file carries, from this domain's specs or
   another's, as `<domain>.<rule_name>`, with the entry point its examples are tested at. When a rule's examples fall
   on several entry points of the file (an endpoint and the screen that shows its outcome), name them all, separated
-  by commas. A rule owned by a shared module is listed there instead. Every rule in `docs/specs/` that is not retired
-  and not in a deprecated spec is owned exactly once, by one entry points file or one shared module.
+  by commas. When an example falls on an entry point of another entry points file, or on an operation of a shared
+  module, name it as a link to that file, with the path from this file, the name in backticks inside the brackets:
+  an order delivered by `POST /orders/{orderId}/delivery` shows as delivered in the customer's order list, so the
+  rule's cell reads
+  `` `POST /orders/{orderId}/delivery`, [`GET /customers/{customerId}/orders`](../customers/entry-points.md) ``.
+  The rule is still owned once, by the file that holds the row. A rule owned by a shared module is listed there
+  instead. Every rule in `docs/specs/` that is not retired and not in a deprecated spec is owned exactly once, by one
+  entry points file or one shared module.
 
 A screen's contract is its route and its parameters, because links, notifications and other screens open it. What it
 shows and how is the spec's and the implementer's.
@@ -294,7 +300,7 @@ canSeeOrder(viewer: Viewer, orderId: OrderId): Promise<boolean>
 
 | Rule | Operation |
 | --- | --- |
-| `orders.order_privacy` | `canSeeOrder` |
+| `orders.order_privacy` | `canSeeOrder`, [`GET /orders/{orderId}`](entry-points.md) |
 ````
 
 ### Sections
@@ -307,7 +313,9 @@ All three sections appear, in this order.
   a caller must know. Every name follows the Naming section of the `codebase-design` skill. Nothing else: its
   dependencies, data and internals are the implementer's.
 - **Rules owned:** every rule the module owns, from any domain's specs, with the operation its examples are tested
-  at, or several separated by commas.
+  at, or several separated by commas. An example that falls on an entry point, or on an operation of another shared
+  module, is named as a link to that file, as in an entry points file: a customer who asks for another's order gets
+  `not_found` from `GET /orders/{orderId}`, so the cell reads `` `canSeeOrder`, [`GET /orders/{orderId}`](entry-points.md) ``.
 
 ### What never goes in
 

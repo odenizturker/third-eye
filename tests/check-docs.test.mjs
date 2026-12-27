@@ -585,6 +585,33 @@ test("an owner cell may list several entry points or operations", () => {
   assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund, previewRefund\(request, at\) \|/);
 });
 
+test("an owner cell may link to entry points or operations of another file", () => {
+  const moduleRow = (cell) => replace(MODULE_ROW, `| \`orders.refund_window\` | ${cell} |\n`);
+  const entryPointRow = (cell) => replace(ENTRY_POINT_ROW, `| \`orders.partial_refund_allowed\` | ${cell} |\n`);
+  // A shared module's row links to an entry point; an entry points file's row links to an operation.
+  assert.equal(run({ [MODULE]: moduleRow("`evaluateRefund`, [`POST /orders/{orderId}/refunds`](entry-points.md)") }).status, 0);
+  assert.equal(run({ [ENTRY_POINTS]: entryPointRow("`POST /orders/{orderId}/refunds`, [`evaluateRefund`](refund-policy.md)") }).status, 0);
+  // The path is read from the file holding the row; a trailing argument list and its commas are left out.
+  assert.equal(run({ [ENTRY_POINTS]: entryPointRow("`POST /orders/{orderId}/refunds`, [`evaluateRefund(request, at)`](../orders/refund-policy.md)") }).status, 0);
+  // The file holding the row still owns the rule: the linked file does not.
+  const { output } = run({ [MODULE]: moduleRow("`evaluateRefund`, [`POST /orders/{orderId}/refunds`](entry-points.md)") }, ["coverage"]);
+  assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund, POST \/orders\/\{orderId\}\/refunds \(orders\/entry-points\.md\) \|/);
+  // The linked name must be in the linked file.
+  fails(
+    { [MODULE]: moduleRow("`evaluateRefund`, [`GET /orders/{orderId}`](entry-points.md)") },
+    /refund-policy\.md: Rules owned: orders\.refund_window links the entry point "GET \/orders\/\{orderId\}" to entry-points\.md, which has no such "##" heading/,
+  );
+  fails(
+    { [ENTRY_POINTS]: entryPointRow("`POST /orders/{orderId}/refunds`, [`decideRefund`](refund-policy.md)") },
+    /entry-points\.md: Rules owned: orders\.partial_refund_allowed links the operation "decideRefund" to refund-policy\.md, whose Interface section does not name it/,
+  );
+  // Only an entry points file or a shared module holds a place to test at.
+  const notAnOwner = /Rules owned: orders\.refund_window links "\w+" to [./a-z-]+\.md, which is not an entry points file or a shared module file/;
+  fails({ [MODULE]: moduleRow("`evaluateRefund`, [`refunds`](data.md)") }, notAnOwner);
+  fails({ [MODULE]: moduleRow("`evaluateRefund`, [`Persistence`](../persistence.md)") }, notAnOwner);
+  fails({ [MODULE]: moduleRow("`evaluateRefund`, [`checkout`](../carts/entry-points.md)") }, notAnOwner);
+});
+
 test("data and entry points files are never marked for removal", () => {
   const message = /status: deprecated is for shared modules and decisions; remove an entry point, store or column by deleting it/;
   fails({ [DATA]: replace("status: stable", "status: deprecated") }, message);

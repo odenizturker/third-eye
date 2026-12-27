@@ -65,10 +65,12 @@ good result, not a failure.
 The six points of view, each filled in as written:
 
 1. **Rules through the contract.** For every rule in scope, take each of its examples and write, in your head, the test
-   at its owner: the entry point or the shared module operation its Rules owned row names. Can the test be written
-   with the types, parameters and results the contract declares, and with what the stores hold? Do the same for the
-   rules of specs outside the scope whose owner, or whose stores, the work in scope changed. Report every example
-   that needs a field, a parameter, a result or an entry point that is not there.
+   at the place its Rules owned row names for it: an entry point or a shared module operation of the owner's file, or
+   one of another file that the row links to. Can the test be written with the types, parameters and results the
+   contract declares, and with what the stores hold? Do the same for the rules of specs outside the scope whose
+   owner, or whose stores, the work in scope changed. Report every example that needs a field, a parameter, a result
+   or an entry point that is not there, and every example that falls on an entry point or operation the row neither
+   names nor links to.
 2. **Stores.** Does every fact a rule needs have exactly one home? Report a fact stored twice that can drift, a
    constraint a rule depends on that the store does not declare (a value that must be unique, a reference that must
    exist), a deletion a spec describes that leaves rows behind or takes too much, and a value shown in several places

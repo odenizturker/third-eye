@@ -24,8 +24,9 @@ Everything an implementer needs follows from the rules a ticket closes:
   `new`, `changed` or `retired`; with no `pending` map every rule is new, and in a deprecated spec every rule is
   retired.
 - **The contract:** the entry point or shared module that owns the rule, found through the Rules owned tables
-  (`check-docs`'s `coverage` command prints them), the data file of its domain, and the shared modules, stores and
-  flow that its entry point names. Everything behind them is the implementer's.
+  (`check-docs`'s `coverage` command prints them), with any entry point or operation of another file that its row
+  links to, the data file of its domain, and the shared modules, stores and flow that its entry point names.
+  Everything behind them is the implementer's.
 - **How to shape the code behind it:** the `codebase-design` skill: its vocabulary, its design rules and its naming
   rule, inside the Layout of the guardrails file.
 - **Where the code goes and how it is checked:** the Layout and Gate sections of `docs/architecture/guardrails.md`.
@@ -40,9 +41,10 @@ added to the data file in the same pull request. A ticket's pull request never c
 
 The same for every ticket, so it is written here once and never on a ticket:
 
-- For every rule the ticket closes, each example in the spec has a test at one of the places named in Rules owned, titled
-  `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples that state this feature's outcome. A
-  pointer (`situation → see [<spec>](...)`, see to-spec's FORMAT.md) is tested with the rule it points to.
+- For every rule the ticket closes, each example in the spec has a test at the place named in Rules owned where it
+  falls, in the owner's file or in another file the row links to, titled `[<domain>.<rule_name>] ...`: at least as
+  many tests as the rule has examples that state this feature's outcome. A pointer (`situation → see [<spec>](...)`,
+  see to-spec's FORMAT.md) is tested with the rule it points to.
 - Each test goes through the contract, the way a caller would: an endpoint over HTTP against a real database; a screen
   opened at its route, with the network faked at its edge; a shared module through its Interface; a job by running
   it. Only outside services are faked.
