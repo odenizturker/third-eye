@@ -678,8 +678,14 @@ function checkOperationNames(module) {
   }
 }
 
+// A part of an owner cell that names an entry point or operation of another
+// file, as a link to it: [`GET /orders/{orderId}`](entry-points.md).
+const LINKED_PART = /^\[([^\]]+)\]\(\s*<?([^)\s>]+)>?\s*\)$/;
+
 // Reads a Rules owned table: | Rule | <where its examples are tested> |. The
 // second cell may list several entry points or operations, separated by commas.
+// Those of this file are kept in `parts`; those of another file, written as
+// links, in `linked`, with the file resolved from this one.
 // `column` is the second column's header; `alias` is an older header still read.
 function readRulesOwned(doc, column, alias) {
   const owned = [];
@@ -699,10 +705,19 @@ function readRulesOwned(doc, column, alias) {
       problem(doc.file, `Rules owned: "${cells[0]}" is not a rule reference of the form <domain>.<rule_name>`);
       continue;
     }
-    const at = (cells[1] ?? "").replace(/`/g, "").trim();
-    const parts = ownerParts(cells[1] ?? "");
-    if (parts.length === 0) problem(doc.file, `Rules owned: ${ref} has no ${what}`);
-    owned.push({ ref, domain: match[1], name: match[2], at, parts });
+    const parts = [];
+    const linked = [];
+    for (const part of ownerParts(cells[1] ?? "")) {
+      const link = LINKED_PART.exec(part);
+      if (!link) {
+        parts.push(part);
+        continue;
+      }
+      const target = link[2].split("#")[0];
+      linked.push({ name: link[1].trim(), target, file: resolve(dirname(doc.file), target) });
+    }
+    if (parts.length + linked.length === 0) problem(doc.file, `Rules owned: ${ref} has no ${what}`);
+    owned.push({ ref, domain: match[1], name: match[2], parts, linked });
   }
   const refs = owned.map((candidate) => candidate.ref);
   for (const ref of new Set(refs)) {
@@ -834,18 +849,48 @@ function readModule(file, domain) {
   checkSections(module, MODULE_SECTIONS);
   checkOperationNames(module);
   module.owned = readRulesOwned(module, "Operation", "Seam");
-  // An operation is a name in the Interface section, read as plain text.
-  const interfaceText = (section(module, "Interface")?.raw ?? []).join("\n");
   for (const { ref, parts } of module.owned) {
     for (const part of parts) {
-      const name = part.replace(/\s*\(.*\)$/, "").trim();
-      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (name && !new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(interfaceText)) {
+      const name = operationName(part);
+      if (name && !hasOperation(module, name)) {
         problem(module.file, `Rules owned: ${ref} names the operation "${name}", which does not appear in the Interface section`);
       }
     }
   }
   return module;
+}
+
+// An operation is named without backticks and without a trailing argument list.
+function operationName(part) {
+  return part.replace(/\s*\(.*\)$/, "").trim();
+}
+
+// An operation is a name in the Interface section, read as plain text.
+function hasOperation(module, name) {
+  const interfaceText = (section(module, "Interface")?.raw ?? []).join("\n");
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(interfaceText);
+}
+
+// A Rules owned row may link to an entry point or operation of another file,
+// where some of the rule's examples fall. The file must be an entry points file
+// or a shared module of a domain, and must hold the name.
+function checkLinkedParts(owners, domainDocs) {
+  const byFile = new Map(domainDocs.map((doc) => [doc.file, doc]));
+  for (const doc of owners) {
+    for (const { ref, linked } of doc.owned) {
+      for (const { name, target, file } of linked) {
+        const linkedDoc = byFile.get(file);
+        if (!linkedDoc || !["EntryPoints", "Module"].includes(linkedDoc.kind)) {
+          problem(doc.file, `Rules owned: ${ref} links "${name}" to ${target}, which is not an entry points file or a shared module file under docs/architecture/<domain>/`);
+        } else if (linkedDoc.kind === "EntryPoints" && !linkedDoc.entryPoints.includes(name)) {
+          problem(doc.file, `Rules owned: ${ref} links the entry point "${name}" to ${target}, which has no such "##" heading`);
+        } else if (linkedDoc.kind === "Module" && !hasOperation(linkedDoc, operationName(name))) {
+          problem(doc.file, `Rules owned: ${ref} links the operation "${operationName(name)}" to ${target}, whose Interface section does not name it`);
+        }
+      }
+    }
+  }
 }
 
 function readDomainFile(file, domain) {
@@ -906,6 +951,7 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
   checkIndexLists(join(archRoot, "index.md"), "Decisions", decisions, archRoot);
   if (guardrails) checkIndexLists(join(archRoot, "index.md"), "Guardrails", [guardrails], archRoot);
   const owners = domainDocs.filter((doc) => doc.kind === "EntryPoints" || doc.kind === "Module");
+  checkLinkedParts(owners, domainDocs);
   const modules = domainDocs.filter((doc) => doc.kind === "Module");
   return { domainDocs, owners, modules, decisions, guardrails, domains };
 }
@@ -929,11 +975,18 @@ function ownership(specs, owners) {
     if (doc.kind === "Module" && doc.frontmatter.status === "deprecated") continue;
     for (const owned of doc.owned) {
       const rule = rules.get(owned.ref);
-      if (rule) rule.owners.push({ doc, at: owned.at });
+      if (rule) rule.owners.push({ doc, at: testedAt(owned) });
       else unknown.push({ doc, ref: owned.ref });
     }
   }
   return { rules, unknown };
+}
+
+// The tested-at cell as the coverage table prints it: the names of this file
+// as written, and each linked name followed by its file, from docs/architecture.
+function testedAt({ parts, linked }) {
+  const archRoot = join(root, "docs", "architecture");
+  return [...parts, ...linked.map(({ name, file }) => `${name} (${relative(archRoot, file)})`)].join(", ");
 }
 
 // Architecture has not processed a spec yet while it is draft or deprecated,
