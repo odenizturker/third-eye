@@ -10,7 +10,7 @@ Turn the work that specs and architecture docs describe, and the code does not d
 
 A ticket only groups and orders work. It carries a title, the rules it closes, its blockers and a status, and nothing about how to build it: no description, no acceptance criteria, no file paths, no classes to create. What to build is in the spec, the shape is in the architecture docs, and everything behind an interface is the implementer's decision.
 
-This skill decides order, slices, blockers and prefactoring. It never decides anything architectural: if the docs leave a gap (a rule with no owning module, an interface that cannot carry a rule), stop and send the user to `to-architecture`.
+This skill decides order, slices, blockers and prefactoring. It never decides anything architectural: if the docs leave a gap (a rule with no owner, a contract that cannot carry a rule, a store a rule needs that is missing), stop and send the user to `to-architecture`.
 
 Read [FORMAT.md](FORMAT.md) before drafting.
 
@@ -19,19 +19,20 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 ### 1. Choose the scope
 
 - If the user named a feature, domain or doc, take it.
-- Otherwise take everything with `lifecycle: architected`: specs (deprecated ones included) and architecture docs. List them in the order `check-docs`'s `order` command prints, marking those it lists as ready to ticket, and let the user narrow the set.
+- Otherwise take every spec with `lifecycle: architected`, deprecated ones included. List them in the order `check-docs`'s `order` command prints, marking those it lists as ready to ticket, and let the user narrow the set.
+- The architecture docs come with the specs: the work in scope is the part of each data, entry points, shared module, decision and guardrails file that the in-scope rules need. A doc that is `architected` while no spec needs its change is an architecture-only change: offer it as its own item.
 - A spec that is still `draft` is not ready: tell the user to run `to-architecture` on it first.
 
 ### 2. Gather
 
 1. Call the Skill tool with `check-docs` and run its `check` command. Do not cut tickets from docs that do not pass.
 2. Read the in-scope specs and collect the rules that need work: the `pending` map's rules, every rule when a spec has no `pending` map, every rule as retired when the spec is deprecated.
-3. Run `check-docs`'s `coverage` command for the touched domains, then read the module docs that own those rules, the decision files and `docs/architecture/guardrails.md`.
+3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files and `docs/architecture/guardrails.md`.
 4. Find the tracker. If the repo has a GitHub remote and `gh` can reach it, tickets are GitHub issues; otherwise they are files under `docs/tickets/`.
-5. List the open tickets that close an in-scope rule. They were cut before the rule last changed, so they are out of date.
+5. List the open tickets that close an in-scope rule, or whose rules are owned by an entry point or shared module that changed, or that build a store that changed. They were cut before that change, so they are out of date.
 6. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - for each in-scope rule, how much of it the code already does and where it is tested;
-   - for each in-scope architecture doc, where the code differs from it;
+   - for each in-scope architecture doc, where the code differs from it, including stores and entry points the code has that the docs no longer list;
    - whether the gate command in the guardrails file exists and passes, and whether the protected files and banned markers are in place;
    - existing code that would have to be reshaped before a slice could land;
    - any change so wide that no single slice could land it with the gate passing.
@@ -45,8 +46,9 @@ Break the work into **tracer-bullet** tickets.
 - Each slice cuts a narrow but **complete** path through every layer the rule needs (storage, logic, interface, tests): vertical, never a horizontal slice of one layer.
 - The smallest slice closes one rule. A rule is never split across tickets.
 - Start from the spec's user stories: the rules on one story's `Rules:` line are the default slice. Split it when it would not fit in a single fresh context window; merge two when neither is worth a ticket alone.
-- A finished slice is verifiable on its own: its rules' examples pass as tests at their seam.
+- A finished slice is verifiable on its own: its rules' examples pass as tests at their owner.
 - Any prefactoring comes first, as its own ticket.
+- Each table, each shared module and each piece of infrastructure (the server's start-up, the database connection, the app's shell) is built by exactly one ticket: the first slice that needs it. That ticket builds a table whole, every column its data file lists, never column by column. Every other ticket that needs it is blocked by that one, so two tickets running in parallel never build the same thing.
 - A ticket that closes no rule is allowed only in the four cases in FORMAT.md. Never cut a ticket for a layer.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
 
@@ -90,7 +92,8 @@ Run `check-docs`'s `tickets` command on that directory, passing each in-scope sp
 ### 7. Set state
 
 - Set `lifecycle: ticketed` on every in-scope spec, leaving its `pending` map in place.
-- Set `lifecycle: ticketed` on every in-scope module, decision and guardrails file. A doc the code already matches gets no ticket and is set to `ticketed` all the same: the lifecycle says this skill has dealt with it.
+- Set `lifecycle: ticketed` on a shared module, decision or guardrails file only when every gap between it and the code now has a ticket, or the code already matches it. A doc whose remaining gap belongs to specs outside the scope stays `architected`: its lifecycle says what is still not ticketed.
+- Set `lifecycle: ticketed` on a data or entry points file only when, after this step, no spec is still `architected`. Which column or entry point a spec needs cannot be told reliably, so these files wait for every spec.
 
 Run `check-docs`'s `check` command once more. It must print `OK`.
 
@@ -98,7 +101,7 @@ Change nothing else in a spec or an architecture doc, and do not touch code.
 
 ### 8. Report
 
-List the tickets published, the ones that can start immediately, the tickets closed as superseded, and the docs set to `ticketed` without a ticket. The next step is implementing the tickets that nothing blocks.
+List the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is implementing the tickets that nothing blocks.
 
 ## Rules of thumb
 

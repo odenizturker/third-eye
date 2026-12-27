@@ -17,7 +17,7 @@ Show this to the user, then go straight on to step 2: they read while the sub-ag
 
 ## 2. Spawn the designers
 
-Spawn three or more sub-agents in parallel, each with a fresh context window. Give each the same technical brief (the rules and their examples, the relevant code paths, neighbouring module docs, the dependency categories, the [SKILL.md](SKILL.md) vocabulary and naming rule, and the `GLOSSARY.md` terms) and a different design constraint:
+Spawn three or more sub-agents in parallel, each with a fresh context window. Give each the same technical brief (the rules and their examples, the relevant code paths, the architecture docs around it (its domain's data and entry points files, the other shared modules), the dependency categories, the [SKILL.md](SKILL.md) vocabulary and naming rule, and the `GLOSSARY.md` terms) and a different design constraint:
 
 - **Designer 1:** minimise the interface: one to three entry points, maximum leverage per entry point.
 - **Designer 2:** maximise flexibility: support many use cases and extension.
@@ -26,10 +26,10 @@ Spawn three or more sub-agents in parallel, each with a fresh context window. Gi
 
 Each designer returns:
 
-1. **Interface:** types and signatures, plus invariants, ordering constraints and error modes. When the result is headed for a module doc, in the shape of that doc's Interface section.
+1. **Interface:** types and signatures, plus invariants, ordering constraints and error modes. When the result is headed for a shared module file under `docs/architecture/`, in the shape of its Interface section: signatures and the facts a caller must know, nothing else.
 2. **Usage:** how a caller uses it.
 3. **Behind the seam:** what the implementation hides.
-4. **Seam and dependencies:** where it is tested, each dependency's category and its adapters.
+4. **Seam and dependencies:** where it is tested, each dependency's category and its adapters. For a shared module these help compare the designs; they are never written into its file.
 5. **Trade-offs:** where leverage is high and where it is thin.
 
 ## 3. Compare and recommend

@@ -63,11 +63,11 @@ Put all of these to the user as one round of the `grilling` skill (call the Skil
 
 1. Create or update the spec files following FORMAT.md. When updating, edit rules in place, leave unchanged rules as they are, move retired rules to the Retired section and fix any user story that referenced a changed or retired rule.
 2. Set the frontmatter (`status`, `lifecycle`, `pending`, `needs`, `generated`, `verified`) following the rules in FORMAT.md. For `needs`, read `docs/specs/index.md` and the domain indexes, and list only the specs this one's rules cannot work without.
-3. For an approved rename, update the rule, every user story that references it, every test title containing the old reference, and the rule's row in its owning module's Rules owned table under `docs/architecture/`. In the module doc change the reference and nothing else: its `lifecycle` and frontmatter stay as they are, because the design did not change.
+3. For an approved rename, update the rule, every user story that references it, every test title containing the old reference, and the rule's row in its owner's Rules owned table under `docs/architecture/` (an entry points file or a shared module). In that doc change the reference and nothing else: its `lifecycle` and frontmatter stay as they are, because the design did not change.
 4. Create or update the index files.
 5. Call the Skill tool with `check-docs` and run its `check` command. Fix every problem it reports in the files you wrote and run it again until those are gone. A problem in a file this skill does not own is not yours to fix: it goes in the report.
 
-Do not touch anything else: no tickets, architecture documents, decision files, glossary or code, except what the spec review in step 5 changes with the user's answers. The only changes this skill ever makes outside `docs/specs/` follow an approved rename: the reference in test titles and in the owning module's Rules owned table.
+Do not touch anything else: no tickets, architecture documents, decision files, glossary or code, except what the spec review in step 5 changes with the user's answers. The only changes this skill ever makes outside `docs/specs/` follow an approved rename: the reference in test titles and in the owner's Rules owned table.
 
 ### 5. Review the whole bundle
 

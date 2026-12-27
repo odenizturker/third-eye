@@ -101,7 +101,7 @@ Purpose, Actors, User stories, Rules and Out of scope always appear, in this ord
 - `snake_case`, no prefix, no number. Unique within the domain folder, across all its feature files.
 - A name describes the rule's **subject**, never its value: `refund_window`, not `refund_within_30_days`. When the value changes, the name stays true.
 - Names are permanent. A rule keeps its name when its behaviour changes and when it moves to another feature file in the same domain.
-- A rename happens only with the user's explicit approval, and it updates the spec, its user stories, the test titles that reference it and the owning module's Rules owned table in the same change.
+- A rename happens only with the user's explicit approval, and it updates the spec, its user stories, the test titles that reference it and its owner's Rules owned table in the same change.
 
 ### Test references
 
@@ -168,7 +168,7 @@ A map from rule name to `new`, `changed` or `retired`. It tells downstream skill
 
 The specs whose data or behaviour this feature cannot be built or tested without: a stop is tied to a place, so the
 stops spec needs the place data spec. Together, the specs' `needs` are the project's build order: `check-docs`'s
-`order` command prints it, and `to-architecture` and `to-tickets` take work from it.
+`order` command prints it. `to-tickets` takes work from it in that order; `to-architecture` takes every draft spec at once.
 
 - A need is a dependency, not a mention. Decide from the rules' statements, the sentence under each heading: when a
   statement uses another spec's data or behaviour ("both sides of a block are left out", "in the traveler's local time"),

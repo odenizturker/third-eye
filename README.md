@@ -10,7 +10,7 @@ them.
 ```mermaid
 flowchart TD
     grill[grill-with-docs] --> spec[to-spec] --> arch[to-architecture] --> tickets[to-tickets]
-    survey[improve-codebase-architecture] -->|candidate picked| arch
+    survey[improve-codebase-architecture] -->|candidate changes a contract| arch
 
     grill -.->|always| grilling([grilling])
     grill -.->|before you confirm| review(["grill-with-docs:<br/>four reviewers"])
@@ -21,9 +21,9 @@ flowchart TD
     arch -.->|review questions| discuss
     grilling -.->|fact outside the repo| research([research])
     arch -.->|fact outside the repo| research
-    arch -.->|always| design([codebase-design])
+    arch -.->|naming rule| design([codebase-design])
     survey -.->|always| design
-    arch -.->|an interface has several real shapes| twice(["codebase-design:<br/>design it twice"])
+    arch -.->|a shared module's interface has several real shapes| twice(["codebase-design:<br/>design it twice"])
     spec -.->|after writing| check([check-docs])
     arch -.->|after writing| check
     tickets -.->|before publishing| check
@@ -38,9 +38,9 @@ flowchart TD
 |--------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [grill-with-docs](skills/grill-with-docs/SKILL.md)                             | Interviews you about a plan or design in rounds until you share one understanding, writing the agreed terms to `GLOSSARY.md`, what gets delivered when to `docs/milestones.md` and hard system-wide decisions to `docs/architecture/` as it goes. Before you confirm, four reviewers check the decisions for scope, simplicity, consistency and missing pieces.                                                                                                                          |
 | [to-spec](skills/to-spec/SKILL.md)                                             | Turns the decisions from a grilling session into feature specs under `docs/specs/<domain>/`: business rules with concrete examples and user stories, no technical decisions. Creates new specs or updates existing ones in place, records which other specs each one needs, and asks only when a new decision is needed. After writing, one reviewer per spec domain checks the whole bundle for contradictions and gaps.                                                                                        |
-| [to-architecture](skills/to-architecture/SKILL.md)                             | Designs the architecture for draft or deprecated specs, or for an architecture-only change: deep modules, interfaces, seams, dependencies and rule ownership, plus the libraries every module uses and the guardrails file (the gate command, where modules live, what only you may change), written as living target-state docs under `docs/architecture/`. Before you confirm, six reviewers check that the interfaces carry every rule, that the features built on them can, and the modules' shape, failures, consistency and open guesses. |
+| [to-architecture](skills/to-architecture/SKILL.md)                             | Designs the contracts of the whole system from the draft or deprecated specs, or for an architecture-only change: what each domain stores, every entry point and its contract, the shared modules that decide a rule once for several entry points, and which of them owns each rule, plus the libraries every domain uses and the guardrails file (the gate command, where each domain's code lives, what only you may change), written as living target-state docs under `docs/architecture/`. Everything behind the contracts is left to the implementer. Before you confirm, six reviewers check that every rule can be tested at its owner, the stores, what is left open that implementers would build differently, failures, consistency and open guesses. |
 | [to-tickets](skills/to-tickets/SKILL.md)                                       | Cuts tickets from the gap between the architecture docs and the code: vertical slices that each close whole spec rules and declare what blocks them, published as GitHub issues or as files under `docs/tickets/`. A ticket carries no implementation detail.                                                            |
-| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Surveys the codebase for deepening opportunities and presents them as a visual HTML report. The candidate you pick goes on to an architecture-only `to-architecture` session.                                                                                                                                            |
+| [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Surveys the codebase for deepening opportunities and presents them as a visual HTML report. The candidate you pick goes on to an architecture-only `to-architecture` session when it changes a contract; otherwise it is implemented directly.                                                                                                                                            |
 
 The skills above are the ones you run. The skills below are loaded by the model when a task needs them (you can run them
 too):
@@ -49,9 +49,9 @@ too):
 |----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [grilling](skills/grilling/SKILL.md)               | The interview itself: rounds of numbered questions, each with a recommended answer, until every branch of the design tree is resolved. Used by `grill-with-docs`, `to-spec` and `to-architecture`.                                                                       |
 | [discuss](skills/discuss/SKILL.md)                 | Opens a copy of the session in the background where you talk a round of questions through. Only the answers you approve, with their reasons, come back to the main session; the copy is then removed. Used by `grilling` and `to-architecture`. |
-| [codebase-design](skills/codebase-design/SKILL.md) | The deep-module vocabulary, the design rules and the naming rule for interfaces, plus "design it twice": parallel sub-agents that design an interface several ways before you choose.                                                                                                                        |
+| [codebase-design](skills/codebase-design/SKILL.md) | The deep-module vocabulary, the design rules and the naming rule for interfaces, plus "design it twice": parallel sub-agents that design an interface several ways before you choose. Used by the implementer behind every contract, and by `to-architecture` for a shared module's interface.                                                                                                                        |
 | [research](skills/research/SKILL.md)               | Answers a question about something outside the repo from primary sources, in a background agent, and saves the cited findings under `docs/research/`.                                                                                                                    |
-| [check-docs](skills/check-docs/SKILL.md)           | A script that checks `docs/specs/`, `docs/architecture/` and ticket drafts against their formats: rule ownership, rule names, operation names, module dependencies, the guardrails file, frontmatter, sections, links, indexes, and the specs' needs, from which it prints the build order. Used by `to-spec`, `to-architecture` and `to-tickets`. |
+| [check-docs](skills/check-docs/SKILL.md)           | A script that checks `docs/specs/`, `docs/architecture/` and ticket drafts against their formats: rule ownership, rule names, operation names, the guardrails file, frontmatter, sections, links, indexes, and the specs' needs, from which it prints the build order. Used by `to-spec`, `to-architecture` and `to-tickets`. |
 
 ## Installation
 
