@@ -222,7 +222,7 @@ evaluateRefund(request: RefundRequest): RefundDecision
 
 # Rules owned
 
-| Rule | Seam |
+| Rule | Operation |
 | --- | --- |
 | \`orders.refund_window\` | \`evaluateRefund\` |
 `,
@@ -454,7 +454,7 @@ test("shared module files", () => {
   fails({ [MODULE]: replace(/# Purpose\n\n.*\n\n/, "") }, /missing section "# Purpose"/);
   fails({ [MODULE]: replace("lifecycle: architected", "lifecycle: draft") }, /lifecycle must be one of architected, ticketed, implemented/);
   fails({ [MODULE]: replace(MODULE_ROW, "| `refund_window` | `evaluateRefund` |\n") }, /not a rule reference of the form <domain>\.<rule_name>/);
-  fails({ [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | |\n") }, /orders\.refund_window has no seam/);
+  fails({ [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | |\n") }, /orders\.refund_window has no operation/);
   fails({ [MODULE]: replace(MODULE_ROW, `${MODULE_ROW}${MODULE_ROW}`) }, /Rules owned lists orders\.refund_window more than once/);
 });
 
@@ -462,7 +462,7 @@ test("operation names", () => {
   fails({ [MODULE]: replace("evaluateRefund(request", "evaluate(request") }, /operation `evaluate` is a single word/);
   fails({ [MODULE]: replace("evaluateRefund(request", "refunds(request") }, /operation `refunds` is a single word/);
   fails({ [MODULE]: replace("evaluateRefund(request", "export async function evaluate<T>(request") }, /operation `evaluate` is a single word/);
-  assert.equal(run({ [MODULE]: replace("evaluateRefund(request", "evaluate_refund(request") }).status, 0);
+  assert.equal(run({ [MODULE]: (content) => content.replaceAll("evaluateRefund", "evaluate_refund") }).status, 0);
   assert.equal(run({ [MODULE]: replace("evaluateRefund(request", "evaluateRefund<T>(request") }).status, 0);
   // Only a signature that starts a line is an operation: a member of a type is not.
   assert.equal(
@@ -537,6 +537,112 @@ test("coverage prints the rule to owner to tested-at table", () => {
   assert.match(shared.output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund \|/);
 });
 
+test("a shared module's operation column", () => {
+  // The older header is still read.
+  assert.equal(run({ [MODULE]: replace("| Rule | Operation |", "| Rule | Seam |") }).status, 0);
+  fails({ [MODULE]: replace("| Rule | Operation |", "| Rule | Function |") }, /refund-policy\.md: Rules owned: the second column is "Function": name it "Operation"/);
+  fails({ [ENTRY_POINTS]: replace("| Rule | Entry point |", "| Rule | Endpoint |") }, /entry-points\.md: Rules owned: the second column is "Endpoint": name it "Entry point"/);
+  // An operation is a name in the Interface section.
+  fails(
+    { [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `decideRefund` |\n") },
+    /Rules owned: orders\.refund_window names the operation "decideRefund", which does not appear in the Interface section/,
+  );
+  // Matched on word boundaries: part of a longer name is not the name.
+  fails({ [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `evaluate` |\n") }, /names the operation "evaluate"/);
+  // Backticks and a trailing argument list are left out.
+  assert.equal(run({ [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund(request)` |\n") }).status, 0);
+  // The Interface is read as plain text, signatures or not.
+  assert.equal(
+    run({
+      [MODULE]: (content) =>
+        replace(MODULE_ROW, "| `orders.refund_window` | `refundLimit` |\n")(replace("): RefundDecision", "): RefundDecision\nconst refundLimit: Money")(content)),
+    }).status,
+    0,
+  );
+});
+
+test("an owner cell may list several entry points or operations", () => {
+  const twoOperations = (content) =>
+    replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund`, `previewRefund(request, at)` |\n")(
+      replace("): RefundDecision", "): RefundDecision\npreviewRefund(request: RefundRequest, at: Instant): RefundDecision")(content),
+    );
+  assert.equal(run({ [MODULE]: twoOperations }).status, 0);
+  fails(
+    { [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund`, `previewRefund` |\n") },
+    /names the operation "previewRefund", which does not appear/,
+  );
+  const twoEntryPoints = (content) =>
+    replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds`, Close stale carts |\n")(
+      replace("# Screens\n\nNone.", "# Jobs\n\n## Close stale carts\n\nEvery hour.")(content),
+    );
+  assert.equal(run({ [ENTRY_POINTS]: twoEntryPoints }).status, 0);
+  fails(
+    { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds`, Close stale carts |\n") },
+    /names the entry point "Close stale carts", which is not a "##" heading/,
+  );
+  // Coverage prints the cell as it is written.
+  const { output } = run({ [MODULE]: twoOperations }, ["coverage"]);
+  assert.match(output, /\| `orders\.refund_window` \| orders\/refund-policy\.md \| evaluateRefund, previewRefund\(request, at\) \|/);
+});
+
+test("data and entry points files are never marked for removal", () => {
+  const message = /status: deprecated is for shared modules and decisions; remove an entry point, store or column by deleting it/;
+  fails({ [DATA]: replace("status: stable", "status: deprecated") }, message);
+  fails({ [ENTRY_POINTS]: replace("status: stable", "status: deprecated") }, message);
+  // It still owns its rules: only the problem above is reported.
+  const { output } = run({ [ENTRY_POINTS]: replace("status: stable", "status: deprecated") });
+  assert.doesNotMatch(output, /owned by no entry point/);
+});
+
+test("table cells split on unescaped pipes only", () => {
+  const piped = (content) =>
+    replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `GET /orders?state=open\\|closed` |\n")(
+      replace("# Screens\n\nNone.", "# Screens\n\n## `GET /orders?state=open|closed`")(content),
+    );
+  assert.equal(run({ [ENTRY_POINTS]: piped }).status, 0);
+  fails(
+    { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds\\|x` |\n") },
+    /names the entry point "POST \/orders\/\{orderId\}\/refunds\|x"/,
+  );
+});
+
+test("headings are read as CommonMark reads them", () => {
+  const { status, output } = run({
+    [MODULE]: (content) => content.replace("# Purpose", "   # Purpose #").replace("# Interface", "#\tInterface\t##"),
+    [ENTRY_POINTS]: replace("## `POST /orders/{orderId}/refunds`", "  ##\t`POST /orders/{orderId}/refunds` ##"),
+    [SPEC]: replace("## refund_window", " ## refund_window ##"),
+  });
+  assert.equal(status, 0, output);
+  // A hash with no space after it starts no heading.
+  fails({ [MODULE]: replace("# Purpose", "#Purpose") }, /missing section "# Purpose"/);
+});
+
+test("a flow has no heading", () => {
+  fails(
+    { [ENTRY_POINTS]: replace("```mermaid", "## Flow\n\n```mermaid") },
+    /section "# Endpoints": "## Flow" is no entry point: a flow is a Mermaid block under its entry point, with no heading/,
+  );
+});
+
+test("stores", () => {
+  fails({ [DATA]: replace(/```sql[\s\S]*?```\n/, "A refunds table, one row per item.\n") }, /Stores must hold the definitions in a fenced code block, or the single line "None\."/);
+  assert.equal(run({ [DATA]: replace(/```sql[\s\S]*?```\n/, "None.\n") }).status, 0);
+  // Every rule a store names exists and is in use.
+  fails(
+    { [DATA]: replace("-- orders.partial_refund_allowed", "-- orders.no_double_refund") },
+    /data\.md: Stores: names orders\.no_double_refund, but there is no rule orders\.no_double_refund in docs\/specs\//,
+  );
+  fails({ [DATA]: replace("-- orders.partial_refund_allowed", "-- orders.gift_card_refund") }, /Stores: names orders\.gift_card_refund, which is retired/);
+  // A name whose first part is no domain is no rule reference.
+  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references customers.accounts (id),") }).status, 0);
+  // In code, only comments are read: a schema-qualified name is no rule reference.
+  assert.equal(run({ [DATA]: replace("uuid primary key,", "uuid primary key references orders.order_items (id),") }).status, 0);
+  // A deprecated spec's rules may stay named until architecture removes it.
+  const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: deprecated\n");
+  const unowned = { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, ""), [MODULE]: replace(MODULE_ROW, "") };
+  assert.equal(run({ [SPEC]: deprecated, ...unowned }).status, 0);
+});
+
 // Another spec in the orders domain, listed in its index, with the given needs and lifecycle.
 function withSpec(name, { needs = "[]", lifecycle = "draft" } = {}) {
   const rule = `${name.replace(/-/g, "_")}_rule`;
@@ -594,7 +700,11 @@ test("order prints the build order and what is ready", () => {
     ["order"],
   );
   assert.equal(status, 0, output);
-  assert.match(output, /## Ready to architect\n\n- orders\/order-placement\n- orders\/gift-cards: deprecated, to remove\n/);
+  // Every draft spec is to architect, whatever its needs: to-architecture takes them all at once.
+  assert.match(
+    output,
+    /## To architect\n\n- orders\/order-placement\n- orders\/order-tracking: needs orders\/order-placement \(draft\)\n- orders\/gift-cards: deprecated, to remove\n\n/,
+  );
   assert.match(output, /## Ready to ticket\n\nNone\.\n/);
   assert.match(output, /1\. orders\/order-placement \(draft\)\n2\. orders\/order-tracking \(draft\), orders\/partial-refund \(architected\)\n/);
 
@@ -698,7 +808,11 @@ test("a ticket only closes rules that need work", () => {
 
 test("a deprecated spec's rules are all closed as retired", () => {
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: architected\n");
-  const unowned = { [MODULE]: replace(/\| Rule \| Seam \|[\s\S]*/, "None.\n"), [ENTRY_POINTS]: replace(/\| Rule \| Entry point \|[\s\S]*/, "None.\n") };
+  const unowned = {
+    [MODULE]: replace(/\| Rule \| Operation \|[\s\S]*/, "None.\n"),
+    [ENTRY_POINTS]: replace(/\| Rule \| Entry point \|[\s\S]*/, "None.\n"),
+    [DATA]: replace("  -- orders.partial_refund_allowed", ""),
+  };
   assert.equal(runTickets({ [SPEC]: deprecated, ...unowned }).status, 0);
   ticketsFail(
     { [SPEC]: deprecated, ...unowned, [REFUND]: replace(", orders.partial_refund_allowed", "") },

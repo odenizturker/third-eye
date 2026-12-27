@@ -39,7 +39,7 @@ Read [FORMAT.md](FORMAT.md) before writing.
 
 ### 2. Gather
 
-1. Read `docs/specs/index.md`, `docs/architecture/index.md`, the decision files it lists, `docs/architecture/guardrails.md` if it exists, and the data and entry points files of every domain.
+1. Read `docs/specs/index.md`, `docs/architecture/index.md`, the decision files it lists, `docs/architecture/guardrails.md` if it exists, and every domain's data, entry points and shared module files.
 2. Read `GLOSSARY.md` (or `GLOSSARY-MAP.md` and the glossaries it points to), if it exists. It is where the names in the design come from. Never create or edit the glossary; that is `grill-with-docs`'s job. A term the design needs and the glossary lacks goes to the user as a question in step 3.
 3. The rules in scope are the `pending` map's rules of every in-scope spec, or all of its rules when it has none. In a deprecated spec (`status: deprecated`), every rule counts as retired: the feature was removed.
 4. Dispatch one sub-agent per spec domain, in parallel, each with a fresh context window, to read the in-scope specs of its domain and report back concisely, with the rule that shows each item:
@@ -84,7 +84,7 @@ The session is done when nothing is left to decide. Do not write until the user 
 
 ### 4. Write
 
-Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted.
+Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
 
 ### 5. Check
 

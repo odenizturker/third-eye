@@ -26,13 +26,15 @@ Everything an implementer needs follows from the rules a ticket closes:
 - **The contract:** the entry point or shared module that owns the rule, found through the Rules owned tables
   (`check-docs`'s `coverage` command prints them), the data file of its domain, and the shared modules, stores and
   flow that its entry point names. Everything behind them is the implementer's.
+- **How to shape the code behind it:** the `codebase-design` skill: its vocabulary, its design rules and its naming
+  rule, inside the Layout of the guardrails file.
 - **Where the code goes and how it is checked:** the Layout and Gate sections of `docs/architecture/guardrails.md`.
 
 ## Done
 
 The same for every ticket, so it is written here once and never on a ticket:
 
-- For every rule the ticket closes, each example in the spec has a test at the owner named in Rules owned, titled
+- For every rule the ticket closes, each example in the spec has a test at one of the places named in Rules owned, titled
   `[<domain>.<rule_name>] ...`: at least as many tests as the rule has examples that state this feature's outcome. A
   pointer (`situation → see [<spec>](...)`, see to-spec's FORMAT.md) is tested with the rule it points to.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.

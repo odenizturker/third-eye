@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 Survey the codebase for architectural friction and propose **deepening opportunities**: refactors that turn shallow modules into deep ones. The aim is testability and AI-navigability.
 
-This skill is a **survey**: it finds candidates and writes nothing to the repo. The candidate the user picks is designed in an architecture-only `to-architecture` session, which grills it and writes the docs.
+This skill is a **survey**: it finds candidates and writes nothing to the repo. How the code behind the architecture's contracts is split into modules is the implementer's, so most candidates are refactors under the gate, built following the `codebase-design` skill. Only a candidate that changes a store, an entry point or a shared module, or turns a rule several entry points apply into a shared module, goes to an architecture-only `to-architecture` session.
 
 It is built on two vocabularies:
 
@@ -57,12 +57,12 @@ End the report with a **Top recommendation** section: which candidate you'd tack
 
 See [HTML-REPORT.md](HTML-REPORT.md) for the full HTML scaffold, diagram patterns, and styling guidance.
 
-Do NOT propose interfaces: designing them is `to-architecture`'s job. After the file is written, ask the user: "Which of these would you like to take into an architecture session?"
+Do NOT propose interfaces: the implementer designs them with the `codebase-design` skill, or `to-architecture` does when the interface is a shared module's. After the file is written, ask the user: "Which of these would you like to take on?"
 
 ### 3. Hand over
 
-When the user picks a candidate, tell them to run `/to-architecture` in this same session, naming the candidate. The report and this exploration are then in context as its starting point; its own steps (gathering, grilling, the review) still run in full.
+When the user picks a candidate that changes a store, an entry point or a shared module, tell them to run `/to-architecture` in this same session, naming the candidate. The report and this exploration are then in context as its starting point; its own steps (gathering, grilling, the review) still run in full. Any other candidate changes no architecture doc, so `to-tickets` cuts no ticket for it: it is implemented directly, as one pull request whose gate passes.
 
 ---
 
-_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`improve-codebase-architecture`](https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). Instead of grilling the chosen candidate itself, it hands over to `to-architecture`; decision files and module docs under `docs/architecture/` replace ADRs. `HTML-REPORT.md` is copied with those same substitutions. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`improve-codebase-architecture`](https://github.com/mattpocock/skills/tree/main/skills/engineering/improve-codebase-architecture) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `a496f55`). Instead of grilling the chosen candidate itself, it hands over to `to-architecture`; decision files and the architecture docs under `docs/architecture/` replace ADRs. `HTML-REPORT.md` is copied with those same substitutions. Used under the MIT License: see [LICENSE](./LICENSE)._

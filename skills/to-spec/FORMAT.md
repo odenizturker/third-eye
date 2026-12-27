@@ -168,7 +168,7 @@ A map from rule name to `new`, `changed` or `retired`. It tells downstream skill
 
 The specs whose data or behaviour this feature cannot be built or tested without: a stop is tied to a place, so the
 stops spec needs the place data spec. Together, the specs' `needs` are the project's build order: `check-docs`'s
-`order` command prints it, and `to-architecture` and `to-tickets` take work from it.
+`order` command prints it. `to-tickets` takes work from it in that order; `to-architecture` takes every draft spec at once.
 
 - A need is a dependency, not a mention. Decide from the rules' statements, the sentence under each heading: when a
   statement uses another spec's data or behaviour ("both sides of a block are left out", "in the traveler's local time"),

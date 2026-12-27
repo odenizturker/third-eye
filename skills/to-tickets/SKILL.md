@@ -29,7 +29,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 2. Read the in-scope specs and collect the rules that need work: the `pending` map's rules, every rule when a spec has no `pending` map, every rule as retired when the spec is deprecated.
 3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files and `docs/architecture/guardrails.md`.
 4. Find the tracker. If the repo has a GitHub remote and `gh` can reach it, tickets are GitHub issues; otherwise they are files under `docs/tickets/`.
-5. List the open tickets that close an in-scope rule. They were cut before the rule last changed, so they are out of date.
+5. List the open tickets that close an in-scope rule, or whose rules are owned by an entry point or shared module that changed, or that build a store that changed. They were cut before that change, so they are out of date.
 6. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - for each in-scope rule, how much of it the code already does and where it is tested;
    - for each in-scope architecture doc, where the code differs from it, including stores and entry points the code has that the docs no longer list;

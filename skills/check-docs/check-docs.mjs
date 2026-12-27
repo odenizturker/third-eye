@@ -16,8 +16,8 @@ const USAGE = `Usage:
   check      Report every broken format rule. Exits 1 if there is any.
   coverage   Print the rule -> owner -> tested-at table, for the given domains or all of them.
   tickets    Check a directory of ticket files against the docs. Exits 1 on any problem.
-  order      Print the specs in build order, from their needs, and which are ready to
-             architect and to ticket. Exits 1 if the needs are broken or form a cycle.
+  order      Print the specs in build order, from their needs, the specs to architect
+             and the specs ready to ticket. Exits 1 if the needs are broken or form a cycle.
 
   --root      Project root holding docs/. Default: the current directory.
   --in-scope  With check: a spec being architected right now. Its rules must all
@@ -177,6 +177,15 @@ function withoutFences(lines) {
   return result;
 }
 
+// An ATX heading of exactly `level` hashes, as CommonMark reads it: up to three
+// spaces before the hashes, a space or tab after them, and optional closing
+// hashes. Returns the title, or null when the line is no such heading.
+function atxHeading(line, level) {
+  const match = new RegExp(`^ {0,3}#{${level}}(?:[ \\t]+(.*?))?[ \\t]*$`).exec(line);
+  if (!match) return null;
+  return (match[1] ?? "").replace(/(?:^|[ \t]+)#+$/, "").trim();
+}
+
 function readDoc(file) {
   const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   const doc = { file, frontmatter: null, sections: [], prose: [] };
@@ -195,9 +204,9 @@ function readDoc(file) {
   doc.prose = withoutFences(raw);
   let section = null;
   doc.prose.forEach((line, index) => {
-    const heading = /^# +(.+?)\s*$/.exec(line);
-    if (heading) {
-      section = { title: heading[1], lines: [], raw: [] };
+    const title = atxHeading(line, 1);
+    if (title !== null) {
+      section = { title, lines: [], raw: [] };
       doc.sections.push(section);
     } else if (section) {
       section.lines.push(line);
@@ -349,9 +358,9 @@ function readSpec(file, domain) {
 
   let rule = null;
   for (const line of section(spec, "Rules")?.lines ?? []) {
-    const heading = /^## +(.+?)\s*$/.exec(line);
-    if (heading) {
-      rule = { name: heading[1], statement: false, examples: [] };
+    const heading = atxHeading(line, 2);
+    if (heading !== null) {
+      rule = { name: heading, statement: false, examples: [] };
       spec.rules.push(rule);
     } else if (rule && /^[*-] /.test(line)) {
       rule.examples.push(line);
@@ -535,6 +544,7 @@ function printOrder(specs, graph) {
     [...graph.keys()]
       .sort()
       .filter((ref) => lifecycleOf(ref) === lifecycle && graph.get(ref).needs.every((need) => isPast(need, done)));
+  const drafts = [...graph.keys()].sort().filter((ref) => lifecycleOf(ref) === "draft");
   const removals = specs.filter((spec) => isDeprecated(spec) && spec.frontmatter.lifecycle === "deprecated").map((spec) => spec.ref).sort();
 
   const list = (title, refs, line) => {
@@ -546,7 +556,8 @@ function printOrder(specs, graph) {
     const needs = graph.get(ref).needs;
     return `- ${ref}${needs.length ? `: needs ${needs.map(describe).join(", ")}` : ""}`;
   };
-  list("Ready to architect", [...ready("draft", ["architected", "ticketed", "implemented"]), ...removals], (ref) =>
+  // to-architecture takes every draft spec at once, so needs do not hold one back.
+  list("To architect", [...drafts, ...removals], (ref) =>
     graph.has(ref) ? withNeeds(ref) : `- ${ref}: deprecated, to remove`,
   );
   list("Ready to ticket", ready("architected", ["ticketed", "implemented"]), withNeeds);
@@ -555,8 +566,48 @@ function printOrder(specs, graph) {
 
 // ---------------------------------------------------------------- architecture
 
+// Splits a table row on its unescaped pipes; an escaped pipe, \|, is a pipe in the cell.
 function tableCells(line) {
-  return line.trim().replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim());
+  const cells = [];
+  let current = "";
+  const text = line.trim();
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\" && text[i + 1] === "|") {
+      current += "|";
+      i++;
+    } else if (text[i] === "|") {
+      cells.push(current);
+      current = "";
+    } else {
+      current += text[i];
+    }
+  }
+  cells.push(current);
+  if (text.startsWith("|")) cells.shift();
+  if (cells.length > 1 && /(?:^|[^\\])\|$/.test(text)) cells.pop();
+  return cells.map((cell) => cell.trim());
+}
+
+// Splits an owner cell into the entry points or operations it lists, on the
+// commas that are outside backticks and brackets, without the backticks.
+function ownerParts(cell) {
+  const parts = [];
+  let depth = 0;
+  let code = false;
+  let current = "";
+  for (const char of cell) {
+    if (char === "`") code = !code;
+    else if (!code && "([{".includes(char)) depth++;
+    else if (!code && ")]}".includes(char)) depth--;
+    else if (!code && depth === 0 && char === ",") {
+      parts.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts.map((part) => part.replace(/`/g, "").trim()).filter(Boolean);
 }
 
 function isSeparatorCell(cell) {
@@ -627,22 +678,31 @@ function checkOperationNames(module) {
   }
 }
 
-// Reads a Rules owned table: | Rule | <where its examples are tested> |.
-function readRulesOwned(doc, column) {
+// Reads a Rules owned table: | Rule | <where its examples are tested> |. The
+// second cell may list several entry points or operations, separated by commas.
+// `column` is the second column's header; `alias` is an older header still read.
+function readRulesOwned(doc, column, alias) {
   const owned = [];
+  const what = column.toLowerCase();
   for (const line of section(doc, "Rules owned")?.lines ?? []) {
     if (!line.trim().startsWith("|")) continue;
     const cells = tableCells(line);
     const ref = cells[0].replace(/`/g, "");
-    if (ref === "Rule" || isSeparatorCell(ref)) continue;
+    if (isSeparatorCell(ref)) continue;
+    if (ref === "Rule") {
+      const header = cells[1] ?? "";
+      if (header !== column && header !== alias) problem(doc.file, `Rules owned: the second column is "${header}": name it "${column}"`);
+      continue;
+    }
     const match = RULE_REF.exec(ref);
     if (!match) {
       problem(doc.file, `Rules owned: "${cells[0]}" is not a rule reference of the form <domain>.<rule_name>`);
       continue;
     }
     const at = (cells[1] ?? "").replace(/`/g, "").trim();
-    if (!at) problem(doc.file, `Rules owned: ${ref} has no ${column}`);
-    owned.push({ ref, domain: match[1], name: match[2], at });
+    const parts = ownerParts(cells[1] ?? "");
+    if (parts.length === 0) problem(doc.file, `Rules owned: ${ref} has no ${what}`);
+    owned.push({ ref, domain: match[1], name: match[2], at, parts });
   }
   const refs = owned.map((candidate) => candidate.ref);
   for (const ref of new Set(refs)) {
@@ -651,11 +711,58 @@ function readRulesOwned(doc, column) {
   return owned;
 }
 
+// A data file or an entry points file is never marked for removal: what it no
+// longer holds is deleted from it.
+function checkNotDeprecated(doc) {
+  if (doc.frontmatter?.status === "deprecated") {
+    problem(doc.file, "status: deprecated is for shared modules and decisions; remove an entry point, store or column by deleting it");
+  }
+}
+
+const isFence = (line) => /^ {0,3}(`{3,}|~{3,})/.test(line);
+const STORE_REF = /(?<![\w./])([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)(?![\w.])/g;
+
 function readData(file, domain) {
-  const doc = { ...readDoc(file), domain, kind: "Data" };
+  const doc = { ...readDoc(file), domain, kind: "Data", storeRefs: [] };
   checkCommonFrontmatter(doc, { types: ["Data"], lifecycles: ARCH_LIFECYCLES });
   checkSections(doc, DATA_SECTIONS);
+  checkNotDeprecated(doc);
+  const stores = section(doc, "Stores");
+  if (stores) {
+    const content = stores.raw.filter((line) => line.trim());
+    if (content.length && !content.some(isFence) && !(content.length === 1 && content[0].trim() === "None.")) {
+      problem(file, 'Stores must hold the definitions in a fenced code block, or the single line "None."');
+    }
+    // Rule references: in prose, and in code only after a comment marker (-- or //), because a
+    // schema-qualified name such as orders.refunds looks like a rule reference.
+    let inFence = false;
+    for (const line of stores.raw) {
+      if (isFence(line)) {
+        inFence = !inFence;
+        continue;
+      }
+      const comment = /(?:--|\/\/)(.*)$/.exec(line);
+      const text = inFence ? (comment ? comment[1] : "") : line;
+      for (const match of text.matchAll(STORE_REF)) doc.storeRefs.push({ ref: match[0], domain: match[1] });
+    }
+  }
   return doc;
+}
+
+// A rule named in a data file's Stores exists in docs/specs/ and is in use, or
+// its spec still awaits architecture. Only names whose first part is a domain
+// are read as rule references.
+function checkStoreRefs(specs, domainDocs, inScope) {
+  const { rules } = ownership(specs, []);
+  const domains = new Set(specs.map((spec) => spec.domain));
+  for (const doc of domainDocs) {
+    for (const { ref, domain } of doc.storeRefs ?? []) {
+      if (!domains.has(domain)) continue;
+      const rule = rules.get(ref);
+      if (!rule) problem(doc.file, `Stores: names ${ref}, but there is no rule ${ref} in docs/specs/`);
+      else if (rule.retired && !awaitsArchitecture(rule.spec, inScope)) problem(doc.file, `Stores: names ${ref}, which is retired or its spec is deprecated`);
+    }
+  }
 }
 
 // An entry points file has one free section per kind of entry point, each made
@@ -663,6 +770,7 @@ function readData(file, domain) {
 function readEntryPoints(file, domain) {
   const doc = { ...readDoc(file), domain, kind: "EntryPoints", entryPoints: [], owned: [] };
   checkCommonFrontmatter(doc, { types: ["EntryPoints"], lifecycles: ARCH_LIFECYCLES });
+  checkNotDeprecated(doc);
   const titles = doc.sections.map((candidate) => candidate.title);
   if (new Set(titles).size !== titles.length) problem(file, "a section appears more than once");
   if (!titles.includes("Rules owned")) problem(file, 'missing section "# Rules owned"');
@@ -674,19 +782,27 @@ function readEntryPoints(file, domain) {
       continue;
     }
     if (candidate.title === "Rules owned") continue;
-    const headings = candidate.lines.map((line) => /^## +(.+?)\s*$/.exec(line)?.[1]).filter(Boolean);
-    if (headings.length === 0 && !(content.length === 1 && content[0].trim() === "None.")) {
+    const headings = candidate.lines
+      .map((line) => atxHeading(line, 2)?.replace(/`/g, "").trim())
+      .filter(Boolean);
+    for (const heading of headings) {
+      if (heading === "Flow") problem(file, `section "# ${candidate.title}": "## Flow" is no entry point: a flow is a Mermaid block under its entry point, with no heading`);
+    }
+    const entryPoints = headings.filter((heading) => heading !== "Flow");
+    if (entryPoints.length === 0 && !(content.length === 1 && content[0].trim() === "None.")) {
       problem(file, `section "# ${candidate.title}" has no entry point: one "##" heading per entry point, or the single line "None."`);
     }
-    doc.entryPoints.push(...headings.map((heading) => heading.replace(/`/g, "").trim()));
+    doc.entryPoints.push(...entryPoints);
   }
   for (const name of new Set(doc.entryPoints)) {
     if (doc.entryPoints.filter((candidate) => candidate === name).length > 1) problem(file, `entry point ${name} appears more than once`);
   }
-  doc.owned = readRulesOwned(doc, "entry point");
-  for (const { ref, at } of doc.owned) {
-    if (at && !doc.entryPoints.includes(at)) {
-      problem(file, `Rules owned: ${ref} names the entry point "${at}", which is not a "##" heading in this file`);
+  doc.owned = readRulesOwned(doc, "Entry point");
+  for (const { ref, parts } of doc.owned) {
+    for (const part of parts) {
+      if (!doc.entryPoints.includes(part)) {
+        problem(file, `Rules owned: ${ref} names the entry point "${part}", which is not a "##" heading in this file`);
+      }
     }
   }
   return doc;
@@ -697,7 +813,18 @@ function readModule(file, domain) {
   checkCommonFrontmatter(module, { types: ["Module"], lifecycles: ARCH_LIFECYCLES });
   checkSections(module, MODULE_SECTIONS);
   checkOperationNames(module);
-  module.owned = readRulesOwned(module, "seam");
+  module.owned = readRulesOwned(module, "Operation", "Seam");
+  // An operation is a name in the Interface section, read as plain text.
+  const interfaceText = (section(module, "Interface")?.raw ?? []).join("\n");
+  for (const { ref, parts } of module.owned) {
+    for (const part of parts) {
+      const name = part.replace(/\s*\(.*\)$/, "").trim();
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (name && !new RegExp(`(?<![\\w$])${escaped}(?![\\w$])`).test(interfaceText)) {
+        problem(module.file, `Rules owned: ${ref} names the operation "${name}", which does not appear in the Interface section`);
+      }
+    }
+  }
   return module;
 }
 
@@ -1015,6 +1142,7 @@ function main() {
     inScope.add(file);
   }
   checkOwnership(specs, owners, inScope);
+  checkStoreRefs(specs, architecture.domainDocs, inScope);
   const tickets = args.command === "tickets" ? checkTickets(resolve(root, args.ticketsDir), specs, architecture, inScope) : null;
 
   if (problems.length === 0) {

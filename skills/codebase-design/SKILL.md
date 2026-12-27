@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary and rules for designing deep modules: interfaces, seams, adapters, dependency categories, testability. Use when designing or reshaping a module's interface, deciding where a seam goes, looking for deepening opportunities, or when another skill needs the deep-module vocabulary.
+description: Shared vocabulary and rules for designing deep modules behind the architecture's contracts: interfaces, seams, adapters, dependency categories, testability, and the naming rule. Use when implementing a ticket and shaping the modules behind an entry point, when designing a shared module's interface, when looking for deepening opportunities, or when another skill needs the deep-module vocabulary or the naming rule.
 ---
 
 # Codebase design
@@ -9,7 +9,7 @@ The goal is **deep modules**: a lot of behaviour behind a small interface, place
 
 ## Vocabulary
 
-Use these terms exactly, in conversation and in every architecture doc. Do not substitute "component", "service", "API" or "boundary".
+Use these terms exactly in conversation, in code review and in survey reports. Do not substitute "component", "service", "API" or "boundary". The architecture docs keep their own terms (store, entry point, shared module) and name no internal module.
 
 - **Module:** anything with an interface and an implementation. Scale-agnostic on purpose: a function, a class, a package, or a slice spanning several tiers.
 - **Interface:** everything a caller must know to use the module correctly. Not just the type signature: also invariants, ordering constraints, error modes, required configuration and performance characteristics.
@@ -49,7 +49,7 @@ When shaping an interface, ask:
 
 ## Naming
 
-A name in an interface is read far more often than it is written, and mostly away from its module: at a call site, in a search result, in a ticket. Name every operation, type, field and parameter of an interface so that it explains itself there. The rule covers what a module doc's Interface section declares. Names behind the interface are the implementer's.
+A name in an interface is read far more often than it is written, and mostly away from its module: at a call site, in a search result, in a ticket. Name every operation, type, field and parameter of an interface so that it explains itself there. The rule covers every operation, type, field and parameter a caller sees: an entry point's contract and a shared module's Interface in the architecture docs, and the interface of every module the implementer writes. Names behind an interface are free.
 
 - **An operation is a verb and its object:** what it does, and what it acts on or answers. `cancelOrder`, `getRefundTotal`, `rateDriver`. Never a bare noun (`refunds`) and never a bare verb (`cancel`, `rate`, `update`).
 - **The object is always named,** also when it is the module's own name: `OrderLifecycle.cancelOrder`, not `OrderLifecycle.cancel`. The name has to stand without its module.
@@ -91,7 +91,7 @@ Casing follows the project's language. `check-docs` reports an operation whose n
 
 ## Dependency categories
 
-Classify every dependency of a module. The category decides how the module is tested across its seam, and goes into the module doc's Seam and dependencies section.
+Classify every dependency of a module. The category decides how the module is tested across its seam. It is the implementer's and is never written into an architecture doc.
 
 1. **In-process:** pure computation or in-memory state, no I/O. Test directly through the interface. No adapter needed.
 2. **Local-substitutable:** a dependency with a local stand-in that runs in the test suite (an in-memory or embedded database, an in-memory filesystem). Test with the stand-in. The seam is internal; no port at the external interface.
@@ -103,7 +103,7 @@ Classify every dependency of a module. The category decides how the module is te
 - Tests assert on observable outcomes through the interface, never on internal state.
 - Tests must survive internal refactors. A test that has to change when the implementation changes is testing past the interface.
 - When shallow modules are merged into a deep one, write tests at the new interface and delete the old tests on the shallow parts. Do not keep both layers.
-- A spec rule's examples become tests at the seam recorded in the owning module's Rules owned table, titled with `[<domain>.<rule_name>]`.
+- A spec rule's examples become tests at the owner its Rules owned row names (an entry point, or a shared module's operation), titled with `[<domain>.<rule_name>]`.
 
 ## Design it twice
 

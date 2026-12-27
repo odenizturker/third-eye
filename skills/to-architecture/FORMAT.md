@@ -27,7 +27,8 @@ internal modules, their interfaces and how they depend on each other) is the imp
 
 - **Domain folders** use the same names as `docs/specs/`. Each has one data file and one entry points file, written
   for the whole domain at once; either holds `None.` under its sections when the domain has nothing to say.
-- **Shared module files** sit in the folder of the domain whose rules they own, named after the module, in kebab-case.
+- **Shared module files** sit in the folder of the domain whose concept they decide, named after the module, in
+  kebab-case. They may own rules of several domains.
 - **`guardrails.md`** sits at the bundle root. There is exactly one.
 - **Decision files** sit at the bundle root, named after their subject, in kebab-case. No numbers, no `decisions/`
   folder. `grill-with-docs` also writes decision files here, in the same format with `generated.by` set to
@@ -59,7 +60,7 @@ create table orders (
 
 create table refunds (
   id            uuid primary key,
-  order_item_id uuid not null unique references order_items (id),  -- orders.no_double_refund
+  order_item_id uuid not null unique references order_items (id),  -- orders.partial_refund_allowed
   amount_cents  integer not null check (amount_cents > 0),
   refunded_at   timestamptz not null
 );
@@ -175,14 +176,17 @@ Every hour.
   it, then its contract as types in the project's language (request and result, parameters, payload), then every fact a
   caller must know, one bullet each: invariants, ordering, error modes. Business outcomes are typed results. Leave out
   what the spec already says and how the entry point works inside.
-- **Flow**, optional, below an entry point's facts: a Mermaid sequence diagram, drawn only when the entry point's work
-  reaches two or more shared modules, other domains or outside services, and the order of the steps or what happens
-  when one fails would otherwise be guessed. Its participants are only what the architecture names: the caller, entry
-  points, shared modules, stores and outside services, never an internal service. A fact the diagram shows is not
-  written again as a bullet.
-- **Rules owned**, always last: every rule of the domain's specs that an entry point carries, with the entry point its
-  examples are tested at. A rule owned by a shared module is listed there instead. Every rule in `docs/specs/` that is
-  not retired and not in a deprecated spec is owned exactly once, by an entry point or a shared module.
+
+  Below the facts, a **flow** is drawn when the entry point's work reaches two or more shared modules, other domains or
+  outside services, and the order of the steps or what happens when one fails would otherwise be guessed: a Mermaid
+  sequence diagram, with no heading of its own. Its participants are only what the architecture names: the caller,
+  entry points, shared modules, stores and outside services, never an internal service. A fact the diagram shows is
+  not written again as a bullet.
+- **Rules owned**, always last: every rule that an entry point of this file carries, from this domain's specs or
+  another's, as `<domain>.<rule_name>`, with the entry point its examples are tested at. When a rule's examples fall
+  on several entry points of the file (an endpoint and the screen that shows its outcome), name them all, separated
+  by commas. A rule owned by a shared module is listed there instead. Every rule in `docs/specs/` that is not retired
+  and not in a deprecated spec is owned exactly once, by one entry points file or one shared module.
 
 A screen's contract is its route and its parameters, because links, notifications and other screens open it. What it
 shows and how is the spec's and the implementer's.
@@ -219,7 +223,7 @@ canSeeOrder(viewer: Viewer, orderId: OrderId): Promise<boolean>
 
 # Rules owned
 
-| Rule | Seam |
+| Rule | Operation |
 | --- | --- |
 | `orders.order_privacy` | `canSeeOrder` |
 ````
@@ -232,7 +236,8 @@ All three sections appear, in this order.
 - **Interface:** the operations every entry point calls, as signatures in the project's language, followed by every fact
   a caller must know. Every name follows the Naming section of the `codebase-design` skill. Nothing else: its
   dependencies, data and internals are the implementer's.
-- **Rules owned:** every rule the module owns, with the operation its examples are tested at.
+- **Rules owned:** every rule the module owns, from any domain's specs, with the operation its examples are tested
+  at, or several separated by commas.
 
 ### What never goes in
 
@@ -243,6 +248,9 @@ In none of these files:
 - History: no "new", "changed" or "previously". The doc holds the latest decision only. What changed is visible from
   the spec's `pending` map and the `lifecycle` fields.
 - Rejected alternatives, unless someone would otherwise propose them again. Then one line: what and why not.
+- What a spec not architected yet will add. Only the specs architected so far are designed. A stand-in for a screen
+  or a service that a later spec builds is the implementer's. A fact about stored data that every later writer must
+  respect goes into Facts now.
 
 ## Decision file
 
@@ -267,8 +275,8 @@ A decision file is one to three paragraphs: the context, the decision, and why. 
 2. **Surprising without context:** a future reader would wonder why it was done this way.
 3. **The result of a real trade-off:** there were genuine alternatives, and this one was picked for specific reasons.
 
-A decision that concerns a single entry point goes into its facts, and one about a shared module into its Purpose,
-not into a decision file.
+A decision about one domain's stores goes into its data file's Facts, one about a single entry point into its facts,
+and one about a shared module into its Purpose, not into a decision file.
 
 The libraries every domain uses are one decision file, `libraries.md`, written in the session that writes the guardrails file and extended when later work needs another. They pass the three gates by nature: no entry point hides them, so changing one touches every domain. It names each library, what it is used for, and why it was picked over the real alternative.
 
