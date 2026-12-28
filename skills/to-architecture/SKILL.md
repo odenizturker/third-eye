@@ -119,4 +119,4 @@ List the files written, the decisions made outside the scope, the contradictions
 - Never file paths, never internal services, never function bodies: where a domain's code lives is said once, in the guardrails file's Layout.
 - Every architecture doc must survive a full rewrite of the code behind the contracts unchanged. If a sentence would not, it describes the implementation, not the architecture.
 - Mention a rejected alternative only when someone would otherwise propose it again.
-- Use the glossary's domain terms for names, and never a word it lists under _Avoid_ for the concept you are naming. Use the `codebase-design` naming rule for every operation, field and parameter of a contract.
+- Use the glossary's domain terms for names, and never a word it lists under _Avoid_ for the concept you are naming. Use the `codebase-design` naming rule for every operation, field and parameter of a contract, and its rule on closed sets of values for every store and contract.

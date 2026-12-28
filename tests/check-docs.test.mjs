@@ -476,6 +476,19 @@ test("operation names", () => {
   assert.equal(run({ [ENTRY_POINTS]: replace("type RequestRefundBody", "refund(body: RequestRefundBody): void\ntype RequestRefundBody") }).status, 0);
 });
 
+test("names of whole words", () => {
+  fails({ [MODULE]: replace("evaluateRefund(request", "evaluateRefundInfo(request") }, /Interface: `evaluateRefundInfo` holds the word "info"/);
+  fails({ [ENTRY_POINTS]: replace("type RequestRefundBody", "type OrderRef = { orderId: string }\ntype RequestRefundBody") }, /Endpoints: `OrderRef` holds the word "ref"/);
+  fails({ [DATA]: replace("create table", "create table order_refs (id uuid primary key);\ncreate table") }, /Stores: `order_refs` holds the word "refs"/);
+  fails({ [DATA]: replace("create table", "create table order_notes (kind text check (kind in ('gift', 'other')));\ncreate table") }, /the check on kind lists its values/);
+  // A check that states a range lists no values.
+  assert.equal(run({ [DATA]: replace("create table", "create table order_notes (length integer check (length between 1 and 80));\ncreate table") }).status, 0);
+  // A word that only starts like one is a whole word of its own.
+  assert.equal(run({ [ENTRY_POINTS]: replace("type RequestRefundBody", "type RefundPreference = { reference: string }\ntype RequestRefundBody") }).status, 0);
+  // Comments and quoted text hold no names.
+  assert.equal(run({ [ENTRY_POINTS]: replace("type RequestRefundBody", "type RefundNote = { kind: \"info\" } // no ref here\ntype RequestRefundBody") }).status, 0);
+});
+
 test("guardrails file", () => {
   fails({ [GUARDRAILS]: null }, /guardrails\.md: is missing: once a domain is architected/);
   fails({ [GUARDRAILS]: replace("type: Guardrails", "type: Decision") }, /type must be Guardrails/);

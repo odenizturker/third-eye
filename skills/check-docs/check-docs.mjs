@@ -678,6 +678,55 @@ function checkOperationNames(module) {
   }
 }
 
+// The naming rule of the codebase-design skill asks for whole words. These are
+// the abbreviations and catch-all words a name most often hides behind; a word
+// of a name is matched whole, in camelCase, PascalCase or snake_case.
+const VAGUE_WORDS = new Set(["ref", "refs", "info", "dto", "obj", "tmp", "util", "utils", "mgr", "cfg", "ctx"]);
+
+function nameWords(name) {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    .split(/[\s_$]+/)
+    .filter(Boolean)
+    .map((word) => word.toLowerCase());
+}
+
+// Reads every name in the code blocks of a section: comments, quoted text and
+// Mermaid diagrams are left out, since they are no names.
+function checkNameWords(doc, title, reported = new Set()) {
+  if (doc.frontmatter?.status === "deprecated") return;
+  let fence = null;
+  let skipped = false;
+  for (const line of section(doc, title)?.raw ?? []) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (!fence) {
+      if (marker) {
+        fence = marker[1];
+        skipped = /mermaid/i.test(line);
+      }
+      continue;
+    }
+    if (skipped) {
+      if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && line.trim() === marker[1]) fence = null;
+      continue;
+    }
+    if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length && line.trim() === marker[1]) {
+      fence = null;
+      continue;
+    }
+    const code = line
+      .replace(/\/\/.*$|--.*$/, "")
+      .replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/g, "");
+    for (const [name] of code.matchAll(/[A-Za-z_$][\w$]*/g)) {
+      const word = nameWords(name).find((candidate) => VAGUE_WORDS.has(candidate));
+      if (!word || reported.has(name)) continue;
+      reported.add(name);
+      problem(doc.file, `${title}: \`${name}\` holds the word "${word}": name it with whole words that say what it holds, as the naming rule of the codebase-design skill says`);
+    }
+  }
+}
+
 // A part of an owner cell that names an entry point or operation of another
 // file, as a link to it: [`GET /orders/{orderId}`](entry-points.md).
 const LINKED_PART = /^\[(.+)\]\(\s*<?([^)\s>]+)>?\s*\)$/;
@@ -742,6 +791,7 @@ function readData(file, domain) {
   checkCommonFrontmatter(doc, { types: ["Data"], lifecycles: ARCH_LIFECYCLES });
   checkSections(doc, DATA_SECTIONS);
   checkNotDeprecated(doc);
+  checkNameWords(doc, "Stores");
   const stores = section(doc, "Stores");
   if (stores) {
     const content = stores.raw.filter((line) => line.trim());
@@ -763,6 +813,11 @@ function readData(file, domain) {
       const code = comment ? line.slice(0, comment.index) : line;
       if (fence !== null && fence.includes("sql") && /\breferences\b/i.test(code) && !/\bon\s+delete\b/i.test(code)) {
         problem(file, `Stores: "${code.trim()}" references a table without saying what a deletion does: add on delete on the same line`);
+      }
+      // A closed set of values is an enum type, never a check that lists the values.
+      const listed = fence !== null && fence.includes("sql") ? /\bcheck\s*\(\s*([\w"]+)\s+in\s*\(/i.exec(code) : null;
+      if (listed) {
+        problem(file, `Stores: the check on ${listed[1]} lists its values: declare them once as an enum type and use it as the column's type, as the rule on closed sets of values in the codebase-design skill says`);
       }
     }
   }
@@ -797,6 +852,7 @@ function readEntryPoints(file, domain) {
   if (new Set(titles).size !== titles.length) problem(file, "a section appears more than once");
   if (!titles.includes("Rules owned")) problem(file, 'missing section "# Rules owned"');
   else if (titles[titles.length - 1] !== "Rules owned") problem(file, 'section "# Rules owned" must be the last');
+  const namesReported = new Set();
   for (const candidate of doc.sections) {
     const content = candidate.raw.filter((line) => line.trim());
     if (content.length === 0) {
@@ -804,6 +860,7 @@ function readEntryPoints(file, domain) {
       continue;
     }
     if (candidate.title === "Rules owned") continue;
+    checkNameWords(doc, candidate.title, namesReported);
     if (candidate.title === "Types") {
       if (doc.sections[0] !== candidate) problem(file, 'section "# Types" must be the first');
       if (!candidate.raw.some(isFence)) problem(file, 'section "# Types" must hold the types in a fenced code block');
@@ -848,6 +905,7 @@ function readModule(file, domain) {
   checkCommonFrontmatter(module, { types: ["Module"], lifecycles: ARCH_LIFECYCLES });
   checkSections(module, MODULE_SECTIONS);
   checkOperationNames(module);
+  checkNameWords(module, "Interface");
   module.owned = readRulesOwned(module, "Operation", "Seam");
   for (const { ref, parts } of module.owned) {
     for (const part of parts) {
