@@ -54,10 +54,12 @@ verified:
 ## `server` database
 
 ```sql
+create type order_state as enum ('placed', 'delivered', 'cancelled');
+
 create table orders (
   id          uuid primary key default gen_random_uuid(),
   customer_id uuid not null references customers (id) on delete restrict,
-  state       text not null default 'placed' check (state in ('placed', 'delivered', 'cancelled')),
+  state       order_state not null default 'placed',
   placed_at   timestamptz not null default now()
 );
 
@@ -97,7 +99,9 @@ Both sections appear, in this order.
   - every reference says what a deletion does to it, with `on delete` on the same line;
   - a column that gets a value the writer does not give shows it as `default`, a generated id included; an id with no
     default is given by the writer;
-  - a closed set of values is written in one form throughout the project, a `check` or an enum type.
+  - a closed set of values is an enum type, declared once and named by every column that holds it, as the rule on
+    closed sets of values in the `codebase-design` skill says. A `check` states ranges and conditions across columns,
+    never a list of values.
 
   When the domain stores in more than one place (an app's database, a phone's storage), Stores has one `##` heading
   per place, named after the app in the guardrails file's Layout and the kind of store.
@@ -122,6 +126,8 @@ verified:
 
 ```ts
 type OrderState = "placed" | "delivered" | "cancelled"
+type RefundRejection = "not_found" | "refund_period_expired" | "not_delivered" | "already_refunded"
+type DeliveryRejection = "not_found" | "already_delivered"
 type OrderSummary = { orderId: OrderId; state: OrderState; total: Money }
 ```
 
@@ -145,7 +151,7 @@ Signed-in customers, for their own orders.
 type RequestRefundBody = { items: OrderItemId[] }
 type RequestRefundResult =
   | { kind: "accepted"; amount: Money }
-  | { kind: "rejected"; reason: "not_found" | "refund_period_expired" | "not_delivered" | "already_refunded" }
+  | { kind: "rejected"; reason: RefundRejection }
   | { kind: "failed" }
 ```
 
@@ -177,7 +183,7 @@ The courier service.
 
 ```ts
 type MarkDeliveredBody = { deliveredAt: Instant }
-type MarkDeliveredResult = { kind: "accepted" } | { kind: "rejected"; reason: "not_found" | "already_delivered" }
+type MarkDeliveredResult = { kind: "accepted" } | { kind: "rejected"; reason: DeliveryRejection }
 ```
 
 - A request whose signature does not verify against the courier service's key is answered 401 and changes nothing.
