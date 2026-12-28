@@ -81,7 +81,7 @@ A function does one job, or it orchestrates: it calls, in order, the functions t
 A closed set of values is an enum: declared once, under a name, and named wherever it appears, in a store, a contract, a field, a parameter or a result's reason. The reader sees what the value can be in one place, and the compiler or the database refuses any other.
 
 - In a relational store it is an enum type: `create type order_state as enum ('placed', 'delivered', 'cancelled')`, used as the column's type. A `check` constraint lists no values.
-- In code it is the language's checked form of a named set. In TypeScript it is a named union of string literals, or the schema library's enum it is derived from (`const OrderState = z.enum(["placed", "delivered", "cancelled"])`), rather than the `enum` keyword, which type stripping cannot run.
+- In code it is the language's checked form of a named set. In TypeScript it is a named union of string literals, `type OrderState = "placed" | "delivered" | "cancelled"`: never the `enum` keyword, which type stripping cannot run, and never a type inferred from a validation schema. A schema that checks input at a boundary (a request, environment variables) is checked against the named type, not the other way round.
 - The `kind` that tells the cases of a result apart is the one exception: the result's own type already names its cases.
 
 ## Designing for testability
