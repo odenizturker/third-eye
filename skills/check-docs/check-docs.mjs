@@ -681,7 +681,7 @@ function checkOperationNames(module) {
 // The naming rule of the codebase-design skill asks for whole words. These are
 // the abbreviations and catch-all words a name most often hides behind; a word
 // of a name is matched whole, in camelCase, PascalCase or snake_case.
-const VAGUE_WORDS = new Set(["ref", "refs", "info", "dto", "obj", "tmp", "util", "utils", "mgr", "cfg", "ctx"]);
+const VAGUE_WORDS = new Set(["ref", "refs", "info", "obj", "tmp", "util", "utils", "mgr", "cfg", "ctx"]);
 
 function nameWords(name) {
   return name

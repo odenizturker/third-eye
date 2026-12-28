@@ -67,7 +67,7 @@ A name in an interface is read far more often than it is written, and mostly awa
 - **A handler is named after the event it answers:** `onOrderPlaced`, `onSessionChange`. It is called by whoever
   raises the event, never by name, so `on` and the event take the place of a verb.
 
-Casing follows the project's language. `check-docs` reports an operation whose name is a single word, and a name in the architecture docs that holds a common abbreviation or catch-all word (`Ref`, `Info`, `Dto`, `Util` and the like); whether a name of several words is a verb and its object is for you and the user to judge.
+Casing follows the project's language. `check-docs` reports an operation whose name is a single word, and a name in the architecture docs that holds a common abbreviation or catch-all word (`Ref`, `Info`, `Util` and the like); whether a name of several words is a verb and its object is for you and the user to judge.
 
 ## One job per function
 
