@@ -221,8 +221,8 @@ Every hour, on the hour, UTC. When a run is still going as the next one is due, 
 | Rule | Entry point |
 | --- | --- |
 | `orders.refund_window` | `POST /orders/{orderId}/refunds` |
-| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds` |
-| `orders.delivery_notice` | `order_delivered` |
+| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds`, `order/:orderId` |
+| `orders.delivery_notice` | `POST /orders/{orderId}/delivery`, `order_delivered` |
 | `orders.stale_cart` | Close stale carts |
 ````
 
@@ -262,7 +262,9 @@ Every hour, on the hour, UTC. When a run is still going as the next one is due, 
   `` `POST /orders/{orderId}/delivery`, [`GET /customers/{customerId}/orders`](../customers/entry-points.md) ``.
   The rule is still owned once, by the file that holds the row. A rule owned by a shared module is listed there
   instead. Every rule in `docs/specs/` that is not retired and not in a deprecated spec is owned exactly once, by one
-  entry points file or one shared module.
+  entry points file or one shared module. Every entry point is named in at least one row, of its own file or, as a
+  link, of another, as a place a rule is tested at: a ticket only builds what the rules it closes are tested at. An
+  entry point no rule reaches is either a place to test at missing from a row, or not needed.
 
 A screen's contract is its route and its parameters, because links, notifications and other screens open it. What it
 shows and how is the spec's and the implementer's.
@@ -322,6 +324,8 @@ All three sections appear, in this order.
   at, or several separated by commas. An example that falls on an entry point, or on an operation of another shared
   module, is named as a link to that file, as in an entry points file: a customer who asks for another's order gets
   `not_found` from `GET /orders/{orderId}`, so the cell reads `` `canSeeOrder`, [`GET /orders/{orderId}`](entry-points.md) ``.
+  At least one of the module's operations is named in a row, of this file or, as a link, of another: a shared module
+  no rule is tested at is either a place to test at missing from a row, or not needed.
 
 ### What never goes in
 

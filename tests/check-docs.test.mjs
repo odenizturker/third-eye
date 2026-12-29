@@ -528,12 +528,57 @@ test("a draft spec's new rules wait for architecture, unless the spec is in scop
   const edits = {
     [SPEC]: replace("lifecycle: architected", "lifecycle: draft"),
     [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, ""),
+    // The entry point is still a place a rule is tested at.
+    [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund`, [`POST /orders/{orderId}/refunds`](entry-points.md) |\n"),
   };
   assert.equal(run(edits).status, 0);
   fails(edits, /rule orders\.partial_refund_allowed is owned by no entry point or shared module/, ["check", "--in-scope", SPEC]);
 
   // A changed rule was owned before the change, so it stays owned while the spec is draft.
   fails({ ...edits, [MODULE]: replace(MODULE_ROW, "") }, /rule orders\.refund_window is owned by no entry point or shared module/);
+});
+
+test("every entry point and shared module is a place some rule is tested at", () => {
+  const job = replace("# Screens\n\nNone.", "# Jobs\n\n## Close stale carts\n\nEvery hour.");
+  fails({ [ENTRY_POINTS]: job }, /entry-points\.md: entry point `Close stale carts` is named in no Rules owned row, so no rule tests it/);
+  // Named in its own file's row, or linked from another file's row.
+  assert.equal(run({ [ENTRY_POINTS]: (content) => replace("`POST /orders/{orderId}/refunds` |\n", "`POST /orders/{orderId}/refunds`, Close stale carts |\n")(job(content)) }).status, 0);
+  assert.equal(
+    run({ [ENTRY_POINTS]: job, [MODULE]: replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund`, [`Close stale carts`](entry-points.md) |\n") }).status,
+    0,
+  );
+  // A shared module none of whose operations a row names.
+  const unnamed = /refund-policy\.md: no Rules owned row names an operation of this shared module, so no rule tests it/;
+  const moved = {
+    [MODULE]: replace(/\| Rule \| Operation \|[\s\S]*/, "None.\n"),
+    [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, `${ENTRY_POINT_ROW}| \`orders.refund_window\` | \`POST /orders/{orderId}/refunds\` |\n`),
+  };
+  fails(moved, unnamed);
+  // A link from another file's row names it too.
+  assert.equal(
+    run({
+      ...moved,
+      [ENTRY_POINTS]: (content) =>
+        replace(
+          "| `orders.refund_window` | `POST /orders/{orderId}/refunds` |\n",
+          "| `orders.refund_window` | `POST /orders/{orderId}/refunds`, [`evaluateRefund`](refund-policy.md) |\n",
+        )(moved[ENTRY_POINTS](content)),
+    }).status,
+    0,
+  );
+  // A shared module marked for removal is tested at nowhere, and its rows name nothing.
+  const { output } = run({
+    [ENTRY_POINTS]: job,
+    [MODULE]: (content) =>
+      replace(MODULE_ROW, "| `orders.refund_window` | `evaluateRefund`, [`Close stale carts`](entry-points.md) |\n")(replace("status: stable", "status: deprecated")(content)),
+  });
+  assert.doesNotMatch(output, unnamed);
+  assert.match(output, /entry point `Close stale carts` is named in no Rules owned row/);
+  // A spec still in draft does not excuse an entry point: architecture writes both the entry point and its rows.
+  fails(
+    { [SPEC]: replace("lifecycle: architected", "lifecycle: draft"), [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "") },
+    /entry point `POST \/orders\/\{orderId\}\/refunds` is named in no Rules owned row/,
+  );
 });
 
 test("a deprecated shared module does not count as an owner", () => {
@@ -639,7 +684,7 @@ test("data and entry points files are never marked for removal", () => {
 
 test("table cells split on unescaped pipes only", () => {
   const piped = (content) =>
-    replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `GET /orders?state=open\\|closed` |\n")(
+    replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds`, `GET /orders?state=open\\|closed` |\n")(
       replace("# Screens\n\nNone.", "# Screens\n\n## `GET /orders?state=open|closed`")(content),
     );
   assert.equal(run({ [ENTRY_POINTS]: piped }).status, 0);
@@ -665,7 +710,10 @@ test("types and the lines that name other entry points", () => {
   assert.equal(run({ [ENTRY_POINTS]: replace("# Endpoints", types) }).status, 0);
   fails({ [ENTRY_POINTS]: replace("# Endpoints", "# Types\n\nOrderState is placed or delivered.\n\n# Endpoints") }, /section "# Types" must hold the types in a fenced code block/);
   fails({ [ENTRY_POINTS]: replace("# Screens\n\nNone.", "# Screens\n\nNone.\n\n# Types\n\n```ts\ntype A = string\n```") }, /section "# Types" must be the first/);
-  const screen = (calls) => replace("# Screens\n\nNone.", `# Screens\n\n## \`order/:orderId\`\n\n${calls}`);
+  const screen = (calls) => (content) =>
+    replace(ENTRY_POINT_ROW, "| `orders.partial_refund_allowed` | `POST /orders/{orderId}/refunds`, `order/:orderId` |\n")(
+      replace("# Screens\n\nNone.", `# Screens\n\n## \`order/:orderId\`\n\n${calls}`)(content),
+    );
   assert.equal(run({ [ENTRY_POINTS]: screen("Calls: `POST /orders/{orderId}/refunds`") }).status, 0);
   fails({ [ENTRY_POINTS]: screen("Calls: `GET /orders/{orderId}`") }, /Calls: names "GET \/orders\/\{orderId\}", which is no "##" heading in any entry points file/);
   fails({ [ENTRY_POINTS]: screen("Calls: the refund endpoint") }, /Calls: names no entry point/);
@@ -708,8 +756,7 @@ test("stores", () => {
   );
   // A deprecated spec's rules may stay named until architecture removes it.
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: deprecated\n");
-  const unowned = { [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, ""), [MODULE]: replace(MODULE_ROW, "") };
-  assert.equal(run({ [SPEC]: deprecated, ...unowned }).status, 0);
+  assert.equal(run({ [SPEC]: deprecated }).status, 0);
 });
 
 // Another spec in the orders domain, listed in its index, with the given needs and lifecycle.
@@ -879,9 +926,11 @@ test("a ticket only closes rules that need work", () => {
 
 test("a deprecated spec's rules are all closed as retired", () => {
   const deprecated = replace(/status: stable\nlifecycle: architected\npending:\n.*\n.*\n/, "status: deprecated\nlifecycle: architected\n");
+  // Architecture deleted the entry point only those rules needed and marked the shared module for removal.
   const unowned = {
-    [MODULE]: replace(/\| Rule \| Operation \|[\s\S]*/, "None.\n"),
-    [ENTRY_POINTS]: replace(/\| Rule \| Entry point \|[\s\S]*/, "None.\n"),
+    [MODULE]: (content) => replace(/\| Rule \| Operation \|[\s\S]*/, "None.\n")(replace("status: stable", "status: deprecated")(content)),
+    [ENTRY_POINTS]: (content) =>
+      replace(/\| Rule \| Entry point \|[\s\S]*/, "None.\n")(replace(/## `POST [\s\S]*?(?=# Screens)/, "None.\n\n")(content)),
     [DATA]: replace("  -- orders.partial_refund_allowed", ""),
   };
   assert.equal(runTickets({ [SPEC]: deprecated, ...unowned }).status, 0);

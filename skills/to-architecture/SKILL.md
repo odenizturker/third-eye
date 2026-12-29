@@ -85,13 +85,13 @@ The session is done when nothing is left to decide. Do not write until the user 
 
 ### 4. Write
 
-Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
+Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Every entry point and every shared module is named in at least one row as a place a rule is tested at, in its own file or as a link from another: an entry point no rule reaches is either a missing place to test at or not needed, and `to-tickets` never hands it to a ticket. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
 
 ### 5. Check
 
 Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
 
-A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
+A rule it reports as unowned or owned twice, or an entry point or shared module it reports as named in no Rules owned row, is a gap in the design, not a slip. Do not continue; take the gap back to the user.
 
 ### 6. Review
 

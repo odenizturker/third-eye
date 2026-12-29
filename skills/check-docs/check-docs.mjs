@@ -951,6 +951,31 @@ function checkLinkedParts(owners, domainDocs) {
   }
 }
 
+// Every entry point, and every shared module not marked for removal, is a place
+// some rule is tested at: a Rules owned row names it, in its own file or as a
+// link from another. A place no row names is tested by no rule, so no ticket
+// builds it. The rows of a shared module marked for removal name nothing.
+function checkPlacesTested(owners) {
+  const named = new Map(owners.map((doc) => [doc.file, new Set()]));
+  for (const doc of owners) {
+    if (doc.kind === "Module" && doc.frontmatter.status === "deprecated") continue;
+    for (const { parts, linked } of doc.owned) {
+      for (const part of parts) named.get(doc.file).add(part);
+      for (const { name, file } of linked) named.get(file)?.add(name);
+    }
+  }
+  for (const doc of owners) {
+    const names = named.get(doc.file);
+    if (doc.kind === "EntryPoints") {
+      for (const name of doc.entryPoints) {
+        if (!names.has(name)) problem(doc.file, `entry point \`${name}\` is named in no Rules owned row, so no rule tests it`);
+      }
+    } else if (doc.frontmatter.status !== "deprecated" && names.size === 0) {
+      problem(doc.file, "no Rules owned row names an operation of this shared module, so no rule tests it");
+    }
+  }
+}
+
 function readDomainFile(file, domain) {
   const name = basename(file);
   if (name === DATA_FILE) return readData(file, domain);
@@ -1010,6 +1035,7 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
   if (guardrails) checkIndexLists(join(archRoot, "index.md"), "Guardrails", [guardrails], archRoot);
   const owners = domainDocs.filter((doc) => doc.kind === "EntryPoints" || doc.kind === "Module");
   checkLinkedParts(owners, domainDocs);
+  checkPlacesTested(owners);
   const modules = domainDocs.filter((doc) => doc.kind === "Module");
   return { domainDocs, owners, modules, decisions, guardrails, domains };
 }
