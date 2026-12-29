@@ -12,7 +12,7 @@ Only what an implementer must not guess is fixed here. Everything behind the con
 
 Three artifacts, three roles:
 
-- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content.
+- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content, except to write a missing rule the user approves (step 5).
 - **Architecture docs** (`docs/architecture/`) hold the **target state** of the contracts. They are never versioned and never deleted when work ships; they always hold the latest decision.
 - **The code** is the **current state**. The gap between the architecture docs and the code is what `to-tickets` turns into tickets.
 
@@ -32,7 +32,7 @@ Read [FORMAT.md](FORMAT.md) before writing.
 
 - By default the scope is every spec in `draft` and every deprecated spec, all at once: the stores and entry points of one feature are designed best while seeing every other feature that reads or writes them. Rules from specs already `architected` or further are in view too, because a new rule can change a store or an entry point they rely on.
 - If the user names a feature, domain or doc, take it, and say which specs in `draft` it shares stores or entry points with: designing it alone may have to be redone when those are designed.
-- The skill can also run with no spec change at all, for an architecture-only change ("split this table", "merge these two endpoints"). Then start from the named domain or doc.
+- The skill can also run with no spec change at all, for an architecture-only change ("split this table", "merge these two endpoints"). Then start from the named domain or doc. No spec is in scope: step 5 runs `check` without `--in-scope`, and step 7 leaves every spec's lifecycle as it is.
 - If a spec has no `needs` (it was written before specs had them), fill them in first, as described below: `to-tickets` orders its work by them.
 
 **Filling in `needs`.** Dispatch one sub-agent per spec domain, in parallel, each with a fresh context window. Each reads `docs/specs/index.md`, every domain index, FORMAT.md of the `to-spec` skill and the specs of its domain, opening other specs only to settle a doubt, and returns for every spec of its domain the specs it needs, each with the rule that shows it and one line why. Write them into the specs' frontmatter, changing nothing else, and run `check-docs`'s `order` command. Then put the graph to the user as one round of the `grilling` skill: show the order, and ask about every cycle it reports and every need a sub-agent was unsure of. Write the answers and run `order` again until it prints the order.
@@ -46,6 +46,7 @@ Read [FORMAT.md](FORMAT.md) before writing.
    - what the rules need stored: entities, their fields and how they relate, values that must be unique, what a deletion takes with it;
    - every entry point the rules need: the endpoints the app or a page calls, the screens and their parameters, links, notifications, scheduled jobs, pages; for each, who may use it and what crosses it, the endpoints each screen calls and what sends each notification;
    - for every rule, the entry points its examples are tested at, in whichever domain they are;
+   - for every entry point and shared module the domain has or needs, the rules whose examples are tested at it; one no example reaches is reported as a missing rule or as not needed;
    - rules that two or more entry points must apply in exactly the same way, across any domain, a block of interface shown on several screens included: candidates for a shared module;
    - every point where an entry point's steps reach two or more shared modules, other domains or outside services and their order, or a failure in one, is not obvious from the rules: candidates for a flow.
 5. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
@@ -85,17 +86,19 @@ The session is done when nothing is left to decide. Do not write until the user 
 
 ### 4. Write
 
-Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Every entry point and every shared module is named in at least one row as a place a rule is tested at, in its own file or as a link from another: an entry point no rule reaches is either a missing place to test at or not needed, and `to-tickets` never hands it to a ticket. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
+Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Every entry point and every shared module is named in at least one row as a place a rule is tested at, in its own file or as a link from another: `to-tickets` never hands one no rule reaches to a ticket. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
 
 ### 5. Check
 
 Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
 
-A rule it reports as unowned or owned twice, or an entry point or shared module it reports as named in no Rules owned row, is a gap in the design, not a slip. Do not continue; take the gap back to the user.
+A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
+
+An entry point or shared module it reports as named in no Rules owned row is a slip when an example of a spec rule plainly falls at it: name it in that rule's row and list it in the report. Only one no example reaches goes back to the user, as a missing rule or as an entry point or module not needed. Behaviour the system needs that no rule states (a job that cleans up storage, a reviewer's sign-in) is a missing rule too: propose its statement and examples. With the user's approval, write the rule into its spec in this run, following FORMAT.md of the `to-spec` skill, and the spec joins the scope. Otherwise it goes to `to-spec`; until it lands, the entry point stays reported and the design is not confirmed.
 
 ### 6. Review
 
-Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. The user settles what the review finds before the design is confirmed.
+Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. It runs for every change, one that only edits Rules owned rows included. The user settles what the review finds before the design is confirmed.
 
 ### 7. Confirm and set state
 
@@ -107,7 +110,7 @@ Show the user the files written and the coverage table for every touched domain,
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch spec content, tickets or code. The only spec frontmatter this skill writes is `lifecycle`, and `needs` when it fills them in.
+Do not touch tickets or code, or spec content beyond a missing rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, and `needs` when it fills them in.
 
 ### 8. Report
 
