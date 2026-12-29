@@ -14,8 +14,9 @@ const USAGE = `Usage:
   check-docs.mjs order [--root <dir>]
 
   check      Report every broken format rule. Exits 1 if there is any. A doc with
-             generated but no verified is listed apart, as awaiting the user's
-             confirmation, and does not by itself fail the check.
+             generated but no verified, or generated later than verified, is listed
+             apart, as awaiting the user's confirmation, and does not by itself fail
+             the check.
   coverage   Print the rule -> owner -> tested-at table, for the given domains or all of them.
   tickets    Check a directory of ticket files against the docs. Exits 1 on any problem,
              a doc awaiting the user's confirmation included.
@@ -85,6 +86,7 @@ const problems = [];
 // verified is only written after the user confirms; tickets counts them as problems.
 const notices = [];
 const AWAITING = "awaiting the user's confirmation (no verified)";
+const AWAITING_AGAIN = "awaiting the user's confirmation (generated later than verified)";
 let root = "";
 
 function problem(file, message) {
@@ -270,7 +272,10 @@ function checkCommonFrontmatter(doc, { types, lifecycles }) {
   if (verified === undefined && isGenerated) {
     notice(doc.file, AWAITING);
   } else if (!Array.isArray(verified) || verified.length !== 1 || !verified[0]?.by || !verified[0]?.at) {
-    problem(doc.file, "verified must be a list with exactly one { by, at } entry: replace it on every write, never append");
+    problem(doc.file, "verified must be a list with exactly one { by, at } entry: replace it each time the user confirms, never append");
+  } else if (isGenerated && Date.parse(generated.at) > Date.parse(verified[0].at)) {
+    // Written again after the user last confirmed it: what changed is not confirmed yet.
+    notice(doc.file, AWAITING_AGAIN);
   }
 }
 
