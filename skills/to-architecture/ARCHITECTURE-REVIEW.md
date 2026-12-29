@@ -14,7 +14,9 @@ by others, and each reads the whole architecture bundle. Correctness is worth mo
 
 Dispatch one sub-agent per point of view below, six in all, in parallel, each with a fresh context window. Give each
 the prompt below, with the in-scope spec and architecture doc paths and the point of view filled in. Leave out paths
-that don't exist.
+that don't exist. For a change to an existing architecture, an architecture-only change among them, fill in
+[DIFF COMMAND] with the command that shows the change, such as `git diff <base>` from the commit the run started
+from; for a new architecture, leave out the sentence that names it.
 
 ```
 You are reviewing the architecture of a piece of software before tickets
@@ -27,6 +29,8 @@ You did not see the conversation it comes from. Change no files.
 
 Read the specs in scope: [SPEC PATHS]
 and the architecture docs written or changed for them: [DOC PATHS].
+The work in scope is the change that [DIFF COMMAND] shows: review it,
+and read the rest of these docs as the context you check it against.
 Also read all of docs/architecture/ (every data, entry points, shared
 module and decision file, and docs/architecture/guardrails.md: you check
 the work in scope against all of them), GLOSSARY.md (or GLOSSARY-MAP.md
@@ -129,6 +133,6 @@ return the user's pile, each question with its recommended answer, and the older
 ## 3. Apply
 
 Apply what the user approved, or did not object to, and the older findings the user chose for this pass, to the
-architecture docs, following FORMAT.md. A finding that changes a doc outside the work in scope is applied too, as its
-own change, and listed in the report. Run `check-docs`'s `check` command, passing each in-scope spec with
-`--in-scope`, until it prints `OK`.
+architecture docs, following FORMAT.md. A finding that changes a rule's statement or examples follows step 5 of
+SKILL.md. A finding that changes a doc outside the work in scope is applied too, as its own change, and listed in the
+report. Run `check-docs`'s `check` command, passing each in-scope spec with `--in-scope`, until it prints `OK`.
