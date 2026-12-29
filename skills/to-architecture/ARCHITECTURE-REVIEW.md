@@ -56,6 +56,9 @@ Problem: <what goes wrong, in one or two sentences>
 Source: <file and section, or file#rule_name, quotes that show it>
 Proposal: <the exact change to the doc, as it should read>
 Settled by: <the document that already answers this, or "user">
+Origin: <in scope: the work in scope causes it (it wrote or changed what
+        the finding is about) or exposes it (it relies on it) | older: it
+        was there before, and the work in scope neither causes nor exposes it>
 Confidence: <sure | not sure, because ...>
 
 If there is nothing worth reporting, say "nothing important". That is a
@@ -106,7 +109,10 @@ against the files before you report it. A glossary conflict is not a question: r
 term, in the docs and in every name built from it; when the name was one the user had already agreed to, say what it
 became and why, and when the glossary has no term that fits, the missing term is the user's to decide.
 
-Then sort into three piles:
+Then set aside the older findings. They are not part of this design's confirmation: show them to the user as a
+separate list, for a later pass, or for this one if the user chooses.
+
+Sort the rest into three piles:
 
 - **Answered** by the conversation, the specs, a decision file or the code: one line each, with the source.
 - **Minor:** a sensible implementer could settle it behind an entry point, and two implementers settling it
@@ -117,8 +123,12 @@ Then sort into three piles:
 Show the first two piles as lists the user can object to, and ask the third in one round, most important first (call
 the Skill tool with `discuss` or `grilling`).
 
+When the user cannot be asked, apply the answered pile and the glossary replacements as section 3 says, commit, and
+return the user's pile, each question with its recommended answer, and the older findings as open questions.
+
 ## 3. Apply
 
-Apply what the user approved, or did not object to, to the architecture docs, following FORMAT.md. A finding that
-changes a doc outside the work in scope is applied too, as its own change, and listed in the report. Run
-`check-docs`'s `check` command, passing each in-scope spec with `--in-scope`, until it prints `OK`.
+Apply what the user approved, or did not object to, and the older findings the user chose for this pass, to the
+architecture docs, following FORMAT.md. A finding that changes a doc outside the work in scope is applied too, as its
+own change, and listed in the report. Run `check-docs`'s `check` command, passing each in-scope spec with
+`--in-scope`, until it prints `OK`.

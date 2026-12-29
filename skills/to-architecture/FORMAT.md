@@ -490,7 +490,7 @@ The same values as specs, so `to-tickets` can treat both the same way:
 
 ### Specs
 
-On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule the user approves, as `to-spec`'s FORMAT.md says.
+On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule the user approves, as `to-spec`'s FORMAT.md says. On a spec it writes a rule into, it sets `generated` to `{ by: to-architecture/<model-id>, at: <ISO 8601> }` and replaces `verified` with the user's confirmation of the design, the keys `to-spec`'s FORMAT.md describes.
 
 ## Index files
 

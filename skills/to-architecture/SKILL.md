@@ -26,6 +26,8 @@ Division of labour:
 
 Read [FORMAT.md](FORMAT.md) before writing.
 
+**When the user cannot be asked**, as when this skill runs as a sub-agent, never answer for them. In step 3, return the questions, each with its recommended answer, and stop before writing. From step 5 on, apply what needs no answer, commit, and return every question left with its recommended answer, step 7's confirmation among them; the review's findings are handled as ARCHITECTURE-REVIEW.md says. `verified` and the specs' `lifecycle` wait for the answers.
+
 ## Process
 
 ### 1. Choose the scope
@@ -98,19 +100,19 @@ An entry point or shared module it reports as named in no Rules owned row is a s
 
 ### 6. Review
 
-Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. It runs for every change, one that only edits Rules owned rows included. The user settles what the review finds before the design is confirmed.
+Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. It runs for every change, one that only edits Rules owned rows included. The user settles what the review finds about the work in scope before the design is confirmed.
 
 ### 7. Confirm and set state
 
-Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. Then, following FORMAT.md:
+Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. For an architecture-only change, show only the rows that changed. Then, following FORMAT.md:
 
-- set `lifecycle: architected`, `generated` and `verified` on every architecture file you created or changed;
+- set `lifecycle: architected`, `generated` and `verified` on every architecture file you created or changed, and `generated` and `verified` on every spec you wrote a missing rule into;
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for `to-tickets`;
 - update the indexes.
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch tickets or code, or spec content beyond a missing rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, and `needs` when it fills them in.
+Do not touch tickets or code, or spec content beyond a missing rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, `needs` when it fills them in, and `generated` and `verified` on a spec it wrote a missing rule into.
 
 ### 8. Report
 
