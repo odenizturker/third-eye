@@ -88,11 +88,11 @@ The session is done when nothing is left to decide. Do not write until the user 
 
 ### 4. Write
 
-Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Every entry point and every shared module is named in at least one row as a place a rule is tested at, in its own file or as a link from another: `to-tickets` never hands one no rule reaches to a ticket. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it.
+Write or update the data and entry points files of every touched domain, the shared module files, the decision files, the guardrails file and the indexes following FORMAT.md. Edit existing docs in place; they hold only the latest decision. Every rule in scope goes into exactly one Rules owned table. Every entry point and every shared module is named in at least one row as a place a rule is tested at, in its own file or as a link from another: `to-tickets` never hands one no rule reaches to a ticket. Rules marked `retired` in the spec, and every rule of a deprecated spec, are removed from their owner's table, and the entry points, stores and columns only they needed are deleted from the docs. A shared module that should no longer exist is marked for removal as described in FORMAT.md, not deleted. When a shared module is dropped or renamed, update every decision file that names it. A rule a decision puts on every implementer, one no tool enforces (where secrets live, what a log line may hold), goes as a bullet into `contract-conventions.md`, never into the decision file, which links to it: implementers are handed that file with every ticket, not the decision files.
 
 ### 5. Check
 
-Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
+Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`; a file it lists as awaiting the user's confirmation is not a problem, since `verified` is written in step 7. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
 
 A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
 
@@ -110,7 +110,7 @@ Show the user the files written and the coverage table for every touched domain,
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for `to-tickets`;
 - update the indexes.
 
-Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
+Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK` and list no file as awaiting the user's confirmation.
 
 Do not touch tickets or code, or spec content beyond a rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, `needs` when it fills them in, and `generated` and `verified` on a spec it wrote a rule into.
 

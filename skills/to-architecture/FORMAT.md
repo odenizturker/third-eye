@@ -376,8 +376,8 @@ How every contract crosses a boundary is another, `contract-conventions.md`, wri
 point's contract states only what is its own, so what all of them share is decided here once; left out, the first
 ticket picks it by guessing and every later one copies or contradicts it. Implementers are handed this file with
 every ticket, so a rule every implementer must follow that no tool enforces yet (where secrets live, what a log line
-may hold) is a bullet here too, added when a review finding calls for it. One bullet per subject, each with its reason
-when the reason is not obvious:
+may hold) is a bullet here too, added when a review finding or a decision calls for it. One bullet per subject, each
+with its reason when the reason is not obvious:
 
 ```markdown
 - **Results:** a business outcome is a typed result sent with 200, its `kind` first. 400 is a request that does not

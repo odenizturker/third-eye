@@ -13,9 +13,12 @@ const USAGE = `Usage:
   check-docs.mjs tickets <dir> [--root <dir>] [--in-scope <spec-file>]...
   check-docs.mjs order [--root <dir>]
 
-  check      Report every broken format rule. Exits 1 if there is any.
+  check      Report every broken format rule. Exits 1 if there is any. A doc with
+             generated but no verified is listed apart, as awaiting the user's
+             confirmation, and does not by itself fail the check.
   coverage   Print the rule -> owner -> tested-at table, for the given domains or all of them.
-  tickets    Check a directory of ticket files against the docs. Exits 1 on any problem.
+  tickets    Check a directory of ticket files against the docs. Exits 1 on any problem,
+             a doc awaiting the user's confirmation included.
   order      Print the specs in build order, from their needs, the specs to architect
              and the specs ready to ticket. Exits 1 if the needs are broken or form a cycle.
 
@@ -78,10 +81,18 @@ function usageError(message) {
 // ---------------------------------------------------------------- problems
 
 const problems = [];
+// Docs written but not yet confirmed by the user: not a problem for check, since
+// verified is only written after the user confirms; tickets counts them as problems.
+const notices = [];
+const AWAITING = "awaiting the user's confirmation (no verified)";
 let root = "";
 
 function problem(file, message) {
   problems.push({ file: relative(root, file), message });
+}
+
+function notice(file, message) {
+  notices.push({ file: relative(root, file), message });
 }
 
 // ---------------------------------------------------------------- parsing
@@ -251,11 +262,14 @@ function checkCommonFrontmatter(doc, { types, lifecycles }) {
     problem(doc.file, `lifecycle must be one of ${lifecycles.join(", ")}, found "${fm.lifecycle ?? ""}"`);
   }
   const generated = fm.generated;
-  if (!generated || typeof generated !== "object" || !generated.by || !generated.at) {
+  const isGenerated = generated && typeof generated === "object" && generated.by && generated.at;
+  if (!isGenerated) {
     problem(doc.file, "generated must be { by: <skill>/<model-id>, at: <ISO 8601> }");
   }
   const verified = fm.verified;
-  if (!Array.isArray(verified) || verified.length !== 1 || !verified[0]?.by || !verified[0]?.at) {
+  if (verified === undefined && isGenerated) {
+    notice(doc.file, AWAITING);
+  } else if (!Array.isArray(verified) || verified.length !== 1 || !verified[0]?.by || !verified[0]?.at) {
     problem(doc.file, "verified must be a list with exactly one { by, at } entry: replace it on every write, never append");
   }
 }
@@ -1293,6 +1307,7 @@ function main() {
       return;
     }
     problems.splice(0, problems.length, ...broken);
+    notices.length = 0;
     reportProblems();
     return;
   }
@@ -1313,16 +1328,33 @@ function main() {
   checkOwnership(specs, owners, inScope);
   checkStoreRefs(specs, architecture.domainDocs, inScope);
   const tickets = args.command === "tickets" ? checkTickets(resolve(root, args.ticketsDir), specs, architecture, inScope) : null;
+  if (args.command === "tickets") {
+    // Tickets are cut only from a design the user has confirmed.
+    for (const { file, message } of notices.splice(0)) problems.push({ file, message: `${message}: tickets are cut only from confirmed docs` });
+  }
 
   if (problems.length === 0) {
+    printNotices();
     const ruleCount = specs.reduce((count, spec) => count + spec.rules.length, 0);
     const counted = tickets
       ? `${tickets.length} tickets closing ${new Set(tickets.flatMap((ticket) => ticket.closes)).size} rules`
       : `${specs.length} specs, ${ruleCount} rules, ${architecture.domains.length} architected domains, ${modules.length} shared modules, ${decisions.length} decisions`;
-    console.log(`check-docs: OK (${counted})`);
+    console.log(`check-docs: OK (${counted})${awaitingCount()}`);
     return;
   }
   reportProblems();
+}
+
+// Notices come after any problems, in a block of their own, so they are never read as one.
+function printNotices() {
+  if (notices.length === 0) return;
+  notices.sort((a, b) => a.file.localeCompare(b.file));
+  for (const { file, message } of notices) console.log(`${file}: ${message}`);
+  console.log("");
+}
+
+function awaitingCount() {
+  return notices.length ? `, ${notices.length} doc${notices.length === 1 ? "" : "s"} awaiting the user's confirmation` : "";
 }
 
 function reportProblems() {
@@ -1330,7 +1362,9 @@ function reportProblems() {
   const unique = problems.filter(({ file, message }) => !seen.has(`${file}\n${message}`) && seen.add(`${file}\n${message}`));
   unique.sort((a, b) => a.file.localeCompare(b.file));
   for (const { file, message } of unique) console.log(`${file}: ${message}`);
-  console.log(`\ncheck-docs: ${unique.length} problem${unique.length === 1 ? "" : "s"}`);
+  console.log("");
+  printNotices();
+  console.log(`check-docs: ${unique.length} problem${unique.length === 1 ? "" : "s"}${awaitingCount()}`);
   process.exitCode = 1;
 }
 

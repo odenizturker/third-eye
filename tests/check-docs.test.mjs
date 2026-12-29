@@ -343,6 +343,27 @@ test("spec frontmatter", () => {
   );
 });
 
+test("a doc with generated but no verified awaits the user's confirmation, without failing check", () => {
+  const unverified = replace(/verified:\n  - .*\n/, "");
+  const { status, output } = run({ [MODULE]: unverified, [SPEC]: unverified });
+  assert.equal(status, 0, output);
+  assert.match(output, /orders\/refund-policy\.md: awaiting the user's confirmation \(no verified\)/);
+  assert.match(output, /partial-refund\.md: awaiting the user's confirmation \(no verified\)/);
+  assert.match(output, /check-docs: OK \(.*\), 2 docs awaiting the user's confirmation\n/);
+  assert.doesNotMatch(output, /verified must be/);
+
+  // Alongside a real problem, the notice is still listed but only the problem is counted.
+  const both = run({ [MODULE]: unverified, [DATA]: replace("type: Data", "type: Store") });
+  assert.equal(both.status, 1, both.output);
+  assert.match(both.output, /type must be Data/);
+  assert.match(both.output, /refund-policy\.md: awaiting the user's confirmation/);
+  assert.match(both.output, /check-docs: 1 problem, 1 doc awaiting the user's confirmation/);
+
+  // A verified that is there but malformed, or no generated either, is still a problem.
+  fails({ [MODULE]: replace(/verified:\n  - .*\n/, "verified: []\n") }, /verified must be a list with exactly one/);
+  fails({ [MODULE]: replace(/generated: .*\nverified:\n  - .*\n/, "") }, /generated must be[\s\S]*verified must be a list/);
+});
+
 test("pending map", () => {
   fails({ [SPEC]: replace("refund_window: changed", "refund_window: updated") }, /pending\.refund_window must be new, changed or retired/);
   fails({ [SPEC]: replace("refund_window: changed", "no_such_rule: changed") }, /no rule no_such_rule under Rules/);
@@ -987,6 +1008,13 @@ test("an architected guardrails file needs a gate ticket", () => {
   const alone = { [GATE]: null, [REFUND]: replace("blocked_by: [01-set-up-the-gate]\n", "") };
   ticketsFail(alone, /guardrails\.md: is architected, so the gate is not in place yet: cut a gate ticket/);
   assert.equal(runTickets({ ...alone, [GUARDRAILS]: replace("lifecycle: architected", "lifecycle: implemented") }).status, 0);
+});
+
+test("tickets are cut only from confirmed docs", () => {
+  ticketsFail(
+    { [MODULE]: replace(/verified:\n  - .*\n/, "") },
+    /refund-policy\.md: awaiting the user's confirmation \(no verified\): tickets are cut only from confirmed docs/,
+  );
 });
 
 test("tickets needs a directory that exists", () => {
