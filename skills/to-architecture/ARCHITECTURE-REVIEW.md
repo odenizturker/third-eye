@@ -122,7 +122,9 @@ Sort the rest into three piles:
 - **Minor:** a sensible implementer could settle it behind an entry point, and two implementers settling it
   differently would do no harm. It is left out of the docs; one line each.
 - **The user's:** it changes a store, a contract, a shared module or who owns a rule, and more than one answer is
-  reasonable. Group findings that share one decision into one question.
+  reasonable. A finding that would reverse or change a decision the user approved, in this run or before it, always
+  lands here, however small its fix: it is never applied as a slip. Group findings that share one decision into one
+  question.
 
 Show the first two piles as lists the user can object to, and ask the third in one round, most important first (call
 the Skill tool with `discuss` or `grilling`).

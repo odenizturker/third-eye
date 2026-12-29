@@ -25,7 +25,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 
 ### 2. Gather
 
-1. Call the Skill tool with `check-docs` and run its `check` command. Do not cut tickets from docs that do not pass.
+1. Call the Skill tool with `check-docs` and run its `check` command. Do not cut tickets from docs that do not pass, or that it lists as awaiting the user's confirmation.
 2. Read the in-scope specs and collect the rules that need work: the `pending` map's rules, every rule when a spec has no `pending` map, every rule as retired when the spec is deprecated.
 3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files and `docs/architecture/guardrails.md`.
 4. Find the tracker. If the repo has a GitHub remote and `gh` can reach it, tickets are GitHub issues; otherwise they are files under `docs/tickets/`.
