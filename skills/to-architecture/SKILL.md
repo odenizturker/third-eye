@@ -12,7 +12,7 @@ Only what an implementer must not guess is fixed here. Everything behind the con
 
 Three artifacts, three roles:
 
-- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content, except to write a missing rule the user approves (step 5).
+- **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content, except to write a rule the user approves (step 5).
 - **Architecture docs** (`docs/architecture/`) hold the **target state** of the contracts. They are never versioned and never deleted when work ships; they always hold the latest decision.
 - **The code** is the **current state**. The gap between the architecture docs and the code is what `to-tickets` turns into tickets.
 
@@ -25,6 +25,8 @@ Division of labour:
 | Implementer | Everything behind an entry point or a shared module's interface, following the `codebase-design` skill | Stores, entry points, shared modules, rule ownership |
 
 Read [FORMAT.md](FORMAT.md) before writing.
+
+**When the user cannot be asked**, as when this skill runs as a sub-agent, never answer for them. In step 3, return the questions, each with its recommended answer, and stop before writing. From step 5 on, apply what needs no answer, commit, and return every question left with its recommended answer, step 7's confirmation among them; the review's findings are handled as ARCHITECTURE-REVIEW.md says. `verified` and the specs' `lifecycle` wait for the answers.
 
 ## Process
 
@@ -60,7 +62,7 @@ Facts are yours to find, never the user's. Use sub-agents for any further lookup
 
 ### 3. Grill the design
 
-Call the Skill tool with `grilling` and walk the design tree with the user. Settle what the specs and decisions already answer yourself and list it when you close; ask only where two or more answers are reasonable and a wrong one would be expensive to change later.
+Call the Skill tool with `grilling` and walk the design tree with the user. Settle what the specs and decisions already answer yourself and list it when you close; ask only where two or more answers are reasonable and a wrong one would be expensive to change later. Decisions the user approved before this run (the answers to an earlier review's findings) are not grilled again: apply them as approved, and when nothing else is left to decide, write without a grilling round. Step 7's confirmation still covers the result.
 
 The tree covers, for the work in scope:
 
@@ -94,23 +96,23 @@ Call the Skill tool with `check-docs` and run its `check` command, passing each 
 
 A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
 
-An entry point or shared module it reports as named in no Rules owned row is a slip when an example of a spec rule plainly falls at it: name it in that rule's row and list it in the report. Only one no example reaches goes back to the user, as a missing rule or as an entry point or module not needed. Behaviour the system needs that no rule states (a job that cleans up storage, a reviewer's sign-in) is a missing rule too: propose its statement and examples. With the user's approval, write the rule into its spec in this run, following FORMAT.md of the `to-spec` skill, and the spec joins the scope. Otherwise it goes to `to-spec`; until it lands, the entry point stays reported and the design is not confirmed.
+An entry point or shared module it reports as named in no Rules owned row is a slip when an example of a spec rule plainly falls at it: name it in that rule's row and list it in the report. Only one no example reaches goes back to the user, as a missing rule or as an entry point or module not needed. Behaviour the system needs that no rule states (a job that cleans up storage, a reviewer's sign-in) is a missing rule too: propose its statement and examples. The same holds for an existing rule whose statement or examples must change, which the review can also require: propose the new wording. With the user's approval, write the rule or its new wording into its spec in this run, following FORMAT.md of the `to-spec` skill, and the spec joins the scope. Otherwise it goes to `to-spec`; until it lands, an entry point it reaches stays reported and the design is not confirmed.
 
 ### 6. Review
 
-Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. It runs for every change, one that only edits Rules owned rows included. The user settles what the review finds before the design is confirmed.
+Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md): six reviewers, one per point of view, check that every rule can be tested through the contract of its owner, that the stores hold what the rules need, that nothing is left for the implementer that two of them would build differently, failures, consistency with the decisions and the glossary, and what an implementer would still have to guess. It runs for every change, one that only edits Rules owned rows included. The user settles what the review finds about the work in scope before the design is confirmed.
 
 ### 7. Confirm and set state
 
-Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. Then, following FORMAT.md:
+Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. For an architecture-only change, show only the rows that changed. Then, following FORMAT.md:
 
-- set `lifecycle: architected`, `generated` and `verified` on every architecture file you created or changed;
+- set `lifecycle: architected`, `generated` and `verified` on every architecture file you created or changed, and `generated` and `verified` on every spec you wrote a rule into;
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for `to-tickets`;
 - update the indexes.
 
 Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch tickets or code, or spec content beyond a missing rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, and `needs` when it fills them in.
+Do not touch tickets or code, or spec content beyond a rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, `needs` when it fills them in, and `generated` and `verified` on a spec it wrote a rule into.
 
 ### 8. Report
 

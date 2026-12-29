@@ -106,7 +106,9 @@ Both sections appear, in this order.
   When the domain stores in more than one place (an app's database, a phone's storage), Stores has one `##` heading
   per place, named after the app in the guardrails file's Layout and the kind of store.
 - **Facts:** every fact about the stored data that the definitions cannot show and a writer must respect, one bullet
-  each: invariants across rows, who may change a value, what a deletion takes with it. `None.` when there are none.
+  each: invariants across rows, who may change a value, what a deletion takes with it, the order in which a writer
+  locks the domain's rows. `None.` when there are none. An order in which rows of several domains are locked is
+  written once, in `contract-conventions.md`, never in one domain's data file.
 
 ## Entry points file
 
@@ -372,7 +374,9 @@ The libraries every domain uses are one decision file, `libraries.md`, written i
 
 How every contract crosses a boundary is another, `contract-conventions.md`, written in the same session. Each entry
 point's contract states only what is its own, so what all of them share is decided here once; left out, the first
-ticket picks it by guessing and every later one copies or contradicts it. One bullet per subject, each with its reason
+ticket picks it by guessing and every later one copies or contradicts it. Implementers are handed this file with
+every ticket, so a rule every implementer must follow that no tool enforces yet (where secrets live, what a log line
+may hold) is a bullet here too, added when a review finding calls for it. One bullet per subject, each with its reason
 when the reason is not obvious:
 
 ```markdown
@@ -449,11 +453,11 @@ All five sections appear, in this order.
 - **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder; every other placeholder in the pattern is explained below it, with its values. Then how other domains may reach in, and, one bullet each, how a domain adds to what every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines. How the code inside a domain is split is the implementer's. This is the only place in the bundle that names a code location.
 - **Protected:** one bullet per path or glob, in backticks, optionally followed by why. These change only with the user's approval, never as a side effect of other work: tool configuration, the gate's own script, CI, and this file, which is always listed. Only a ticket whose subject they are changes them (the `gate` ticket, which also creates them in a new project), and the user approves the change by reviewing its pull request.
 - **Banned markers:** one bullet per piece of text that switches a check off, in backticks: suppression comments, skipped tests. The gate fails when one appears in the code. `None.` when the stack has none.
-- **Review only:** rules no tool can enforce yet, one bullet each. Reviewers read this list; implementers are not handed it. It starts as `None.` and grows only from review findings.
+- **Review only:** rules no tool can enforce yet that only a reviewer checks, one bullet each. Reviewers read this list; implementers are handed only Gate and Layout. A rule an implementer must follow goes into `contract-conventions.md`. It starts as `None.` and grows only from review findings.
 
 ### What never goes in
 
-Rules. No lint rules, no import restrictions, no coding conventions. A rule lives in the configuration of the tool that enforces it, with its reason in the tool's error message, and it is added when a review finding calls for it, never designed in advance. Only a rule that no tool can enforce lands here, under Review only.
+Rules. No lint rules, no import restrictions, no coding conventions. A rule lives in the configuration of the tool that enforces it, with its reason in the tool's error message, and it is added when a review finding calls for it, never designed in advance. Only a rule that no tool can enforce and only a reviewer checks lands here, under Review only.
 
 ## Frontmatter
 
@@ -490,7 +494,7 @@ The same values as specs, so `to-tickets` can treat both the same way:
 
 ### Specs
 
-On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule the user approves, as `to-spec`'s FORMAT.md says.
+On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule, or an existing rule's new statement or examples, that the user approves, as `to-spec`'s FORMAT.md says. On a spec it writes a rule into, it sets `generated` to `{ by: to-architecture/<model-id>, at: <ISO 8601> }` and replaces `verified` with the user's confirmation of the design, the keys `to-spec`'s FORMAT.md describes.
 
 ## Index files
 
