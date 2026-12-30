@@ -31,9 +31,13 @@ Your point of view, and the only one you report on: [POINT OF VIEW]
 - Leave out what the gate already checks, what the ticket did not touch, and
   matters of taste.
 - Check each finding against the code before you report it. When a finding
-  says that something goes wrong when the code runs, give the test or the
-  command that shows it, with the outcome you expect, so the author can run
-  it. Say "not run" when you did not.
+  says that something goes wrong when the code runs, give the situation that
+  shows it, with real values and the outcome you expect, so the author can
+  write the test. Say whether you ran it.
+- Report the problem and leave the solution to the author, who knows why the
+  code is the way it is. Write no code for them. You may add a suggestion in
+  words, as an idea they are free to drop: another name for a badly named
+  variable, or "the project already has a helper for this".
 
 Report, most important first:
 
@@ -43,9 +47,9 @@ Weight: <important: a person would be right to stop the merge for it |
 Kind: <code | contract>
 Where: <file:line>
 Why: <what goes wrong, for whom, in a concrete situation>
-Shown by: <the test or command and its expected outcome, or the line, rule
-          or doc that settles it>
-Fix: <the change you would make>
+Shown by: <the situation and its expected outcome, or the line, rule or doc
+          that settles it>
+Suggestion: <optional: an idea in one sentence, no code>
 
 Then your opinion on merging, from your point of view alone:
 
@@ -76,9 +80,9 @@ Look at: <file:line and the question a person should answer there; only for
 
 ## 2. Settle the findings
 
-Merge findings that several reviewers share. Then, for each one:
+Merge findings that several reviewers share. A finding is a claim to check, not an order, and how to fix it is yours to decide: a suggestion is only an idea. For each one:
 
-- **It says something goes wrong at run time:** run what `Shown by` gives, or write the test. When it fails as the reviewer said, keep the test and fix the code. When it passes, reject the finding with that output.
+- **It says something goes wrong at run time:** write a test for the situation `Shown by` gives. When it fails as the reviewer said, keep the test and fix the code. When it passes, reject the finding with that output.
 - **It is right:** fix it. A minor one too, unless the fix is larger than the problem.
 - **It is wrong, or would make the code worse:** reject it, with the reason in one sentence. Two reviewers asking for opposite things is settled by the spec first, then by the simpler code.
 - **It is about the contract:** the contract is not yours. An important one stops the ticket as step 1 of [SKILL.md](SKILL.md) says; a minor one goes into the pull request.
@@ -100,8 +104,11 @@ The changes since you looked: run `[DIFF COMMAND]`, from the commit you
 reviewed to the latest one. They also hold fixes for other reviewers.
 
 Check that your findings are settled, and look at the new changes from your
-point of view. Report a new finding only when these changes caused it. When
-the author rejected a finding and you still think it is right, say why once.
+point of view. Report a new finding only when these changes caused it.
+
+The author can be wrong about a rejected finding, and so can you. Check the
+reason against the code: withdraw the finding when the reason holds, and
+report it again, answering the reason, when it does not.
 
 Report in the same format and end with your opinion on the code as it is now.
 ```
