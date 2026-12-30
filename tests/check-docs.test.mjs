@@ -993,6 +993,20 @@ test("tickets that close no rule", () => {
   assert.equal(runTickets({ [EXTRA]: ticket(`kind: prefactor\nsubject: ${MODULE}`) }).status, 0);
 });
 
+test("follow-up tickets", () => {
+  const followUp = (fields) => ticket(`kind: follow-up\n${fields}`);
+  const why = 'why: "Export files are never deleted. Met in 02-refund-part-of-a-delivered-order."';
+  // Its subject may be any file, not only an architecture doc.
+  assert.equal(runTickets({ [EXTRA]: followUp(`subject: ${SPEC}\n${why}`) }).status, 0);
+  const waiting = runTickets({ [EXTRA]: block("to-tickets/FORMAT.md", "```markdown", "A follow-up that waits for the user:") });
+  assert.equal(waiting.status, 0, waiting.output);
+  ticketsFail({ [EXTRA]: followUp(`subject: docs/nowhere.md\n${why}`) }, /subject must be a file that exists/);
+  ticketsFail({ [EXTRA]: followUp(why) }, /subject must be a file that exists/);
+  ticketsFail({ [EXTRA]: followUp(`subject: ${SPEC}`) }, /is a follow-up, so why must say/);
+  ticketsFail({ [GATE]: replace("kind: gate", `kind: gate\n${why}`) }, /why belongs only to kind: follow-up/);
+  ticketsFail({ [GATE]: replace("status: open", "status: needs-decision") }, /needs-decision belongs only to kind: follow-up/);
+});
+
 test("blocking edges", () => {
   ticketsFail({ [REFUND]: replace("01-set-up-the-gate", "07-nowhere") }, /blocked_by names 07-nowhere, which is not a ticket/);
   ticketsFail({ [REFUND]: replace("01-set-up-the-gate", "02-refund-part-of-a-delivered-order") }, /is blocked by itself/);
@@ -1005,7 +1019,7 @@ test("blocking edges", () => {
 
 test("ticket files", () => {
   ticketsFail({ [GATE]: (content) => `${content}\nCreate a check script in package.json.\n` }, /has a body: a ticket is its frontmatter only/);
-  ticketsFail({ [GATE]: replace("status: open", "status: done") }, /status must be one of open, in-progress, needs-architecture/);
+  ticketsFail({ [GATE]: replace("status: open", "status: done") }, /status must be one of open, in-progress, needs-architecture, needs-decision/);
   ticketsFail({ [GATE]: replace("type: Ticket", "type: Task") }, /type must be Ticket/);
   ticketsFail({ [GATE]: null, "docs/tickets/gate.md": TICKETS[GATE], [REFUND]: replace("blocked_by: [01-set-up-the-gate]\n", "") }, /must be named <NN>-<slug>\.md/);
   ticketsFail({ [REFUND]: replace("closes: [orders.refund_window, orders.partial_refund_allowed]", "closes: orders.refund_window") }, /closes must be a list/);

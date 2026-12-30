@@ -85,7 +85,7 @@ Merge findings that several reviewers share. A finding is a claim to check, not 
 - **It says something goes wrong at run time:** write a test for the situation `Shown by` gives. When it fails as the reviewer said, keep the test and fix the code. When it passes, reject the finding with that output.
 - **It is right:** fix it. A minor one too, unless the fix is larger than the problem.
 - **It is wrong, or would make the code worse:** reject it, with the reason in one sentence. Two reviewers asking for opposite things is settled by the spec first, then by the simpler code.
-- **It is about the contract:** the contract is not yours. An important one stops the ticket as step 1 of [SKILL.md](SKILL.md) says; a minor one goes into the pull request.
+- **It is about the contract:** the contract is not yours. An important one stops the ticket as step 1 of [SKILL.md](SKILL.md) says; a minor one goes into the pull request, or into a follow-up when it needs an answer after the merge.
 
 Commit the fixes and run the gate.
 
