@@ -33,7 +33,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 6. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - for each in-scope rule, how much of it the code already does and where it is tested;
    - for each in-scope architecture doc, where the code differs from it, including stores and entry points the code has that the docs no longer list;
-   - whether the gate command in the guardrails file exists and passes, and whether the protected files and banned markers are in place;
+   - whether the gate command in the guardrails file exists and passes, whether the command that runs its scenarios exists, and whether the protected files and banned markers are in place;
    - existing code that would have to be reshaped before a slice could land;
    - any change so wide that no single slice could land it with the gate passing.
 
@@ -50,8 +50,9 @@ Break the work into **tracer-bullet** tickets.
 - The ticket that closes a rule tests every example where it falls, at a linked entry point or operation of another file too. When another ticket builds that entry point or operation, the closing ticket is blocked by it: a rule owned by `POST /orders/{orderId}/delivery` whose example falls on `GET /customers/{customerId}/orders` waits for the ticket that builds that endpoint, and still closes the whole rule.
 - Any prefactoring comes first, as its own ticket.
 - Each table, each shared module and each piece of infrastructure (the server's start-up, the database connection, the app's shell) is built by exactly one ticket: the first slice that needs it. That ticket builds a table whole, every column its data file lists, never column by column. Every other ticket that needs it is blocked by that one, so two tickets running in parallel never build the same thing.
-- A ticket that closes no rule is allowed only in the four cases in FORMAT.md. Never cut a ticket for a layer.
+- A ticket that closes no rule is allowed only in the five cases in FORMAT.md. Never cut a ticket for a layer.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
+- For each scenario in the guardrails file whose steps name a rule the draft closes, cut one `scenario` ticket, its subject the scenario's anchor. It is blocked by every ticket in the draft that closes a rule its steps name, directly or through other tickets: leave out an edge to a ticket that another of its blockers already waits for. Its pull request writes the scenario's end-to-end test and nothing else. A scenario none of whose rules the draft closes gets no ticket.
 
 Give each ticket its **blocking edges**: the tickets that must be done before it can start. Add an edge only when the blocker genuinely gates the work; a ticket with no blockers can start immediately.
 
@@ -102,7 +103,7 @@ Change nothing else in a spec or an architecture doc, and do not touch code.
 
 ### 8. Report
 
-List the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is implementing the tickets that nothing blocks.
+List the tickets published, the ones that can start immediately, the scenarios that got a ticket, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is implementing the tickets that nothing blocks.
 
 ## Rules of thumb
 
@@ -112,4 +113,4 @@ List the tickets published, the ones that can start immediately, the tickets clo
 
 ---
 
-_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`to-tickets`](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `abeeaf9`). The vertical-slice rules, blocking edges, the approval round and the wide-refactor exception are his. Here a ticket closes spec rules instead of describing the work, its sources are the spec and architecture docs, tickets that close no rule are limited to four kinds, and the draft is checked by `check-docs` before it is published. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: adapted from [Matt Pocock](https://github.com/mattpocock)'s [`to-tickets`](https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets) skill in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `abeeaf9`). The vertical-slice rules, blocking edges, the approval round and the wide-refactor exception are his. Here a ticket closes spec rules instead of describing the work, its sources are the spec and architecture docs, tickets that close no rule are limited to five kinds, and the draft is checked by `check-docs` before it is published. Used under the MIT License: see [LICENSE](./LICENSE)._

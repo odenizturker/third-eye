@@ -537,6 +537,46 @@ test("guardrails file", () => {
   fails({ "docs/architecture/index.md": replace(/# Guardrails\n\n.*\n/, "") }, /does not list guardrails\.md under "# Guardrails"/);
 });
 
+// An optional Scenarios section for the guardrails file. The "!" shows that an
+// anchor drops punctuation: the scenario's anchor is refund-part-of-a-delivered-order.
+const SCENARIOS = `# Scenarios
+
+\`pnpm e2e\`
+
+Runs on a phone emulator, apart from the gate.
+
+## Refund part of a delivered order!
+
+1. The customer asks for a refund of two items within 30 days: \`orders.refund_window\`, \`orders.partial_refund_allowed\`
+2. The order shows those two items
+   as refunded: \`orders.partial_refund_allowed\`.
+
+`;
+const withScenarios = (scenarios = SCENARIOS) => replace("# Layout", `${scenarios}# Layout`);
+const scenarioStep = (step) => withScenarios(SCENARIOS.replace(/1\. .*\n/, `1. ${step}\n`));
+
+test("scenarios in the guardrails file", () => {
+  const { status, output } = run({ [GUARDRAILS]: withScenarios() });
+  assert.equal(status, 0, output);
+  fails({ [GUARDRAILS]: (content) => `${content}\n${SCENARIOS}` }, /sections are out of order: expected Gate, Scenarios, Layout/);
+  fails({ [GUARDRAILS]: withScenarios(SCENARIOS.replace("`pnpm e2e`", "Run pnpm e2e.")) }, /Scenarios: the first line must be the command that runs the scenarios/);
+  fails({ [GUARDRAILS]: withScenarios("# Scenarios\n\n`pnpm e2e`\n\n") }, /Scenarios: holds no scenario/);
+  fails({ [GUARDRAILS]: withScenarios(`${SCENARIOS}## Cancel an order\n\n`) }, /"## Cancel an order" has no steps/);
+  fails({ [GUARDRAILS]: withScenarios(SCENARIOS.replace("1. The customer", "The customer")) }, /holds "The customer asks .*", which is no step: a scenario is a numbered list of steps/);
+  fails({ [GUARDRAILS]: scenarioStep("The customer asks for a refund.") }, /"## Refund part of a delivered order!", step 1 must end with the rule or rules it passes through/);
+  fails({ [GUARDRAILS]: scenarioStep("The customer taps `Refund`") }, /step 1 ends with "Refund", which is no rule/);
+  fails({ [GUARDRAILS]: scenarioStep("The customer asks: `orders.no_such_rule`") }, /step 1 names orders\.no_such_rule, but there is no rule orders\.no_such_rule in docs\/specs\//);
+  fails({ [GUARDRAILS]: scenarioStep("The customer pays with a gift card: `orders.gift_card_refund`") }, /step 1 names orders\.gift_card_refund, which is retired or its spec is deprecated/);
+  fails(
+    { [GUARDRAILS]: withScenarios(), [SPEC]: replace("status: stable", "status: deprecated") },
+    /step 1 names orders\.refund_window, which is retired or its spec is deprecated/,
+  );
+  fails(
+    { [GUARDRAILS]: withScenarios(SCENARIOS + SCENARIOS.replace(/[\s\S]*?## /, "## ").replace("order!", "order")) },
+    /"## Refund part of a delivered order" has the same name as "## Refund part of a delivered order!" \(#refund-part-of-a-delivered-order\)/,
+  );
+});
+
 test("rule ownership", () => {
   fails({ [ENTRY_POINTS]: replace(ENTRY_POINT_ROW, "") }, /rule orders\.partial_refund_allowed is owned by no entry point or shared module/);
   fails({ [MODULE]: replace(MODULE_ROW, "") }, /rule orders\.refund_window is owned by no entry point or shared module/);
@@ -929,6 +969,8 @@ test("the example tickets in the FORMAT doc still pass", () => {
   assert.equal(status, 0, output);
   const stopped = runTickets({ [REFUND]: block("to-tickets/FORMAT.md", "```markdown", "A ticket the implementer stopped on:") });
   assert.equal(stopped.status, 0, stopped.output);
+  const scenario = runTickets({ [GUARDRAILS]: withScenarios(), [EXTRA]: block("to-tickets/FORMAT.md", "```markdown", "A scenario ticket:") });
+  assert.equal(scenario.status, 0, scenario.output);
 });
 
 test("every rule that needs work is closed by exactly one ticket", () => {
@@ -991,6 +1033,57 @@ test("tickets that close no rule", () => {
   );
   ticketsFail({ [EXTRA]: ticket(`kind: architecture\nsubject: ${SPEC}`) }, /subject must be an architecture doc/);
   assert.equal(runTickets({ [EXTRA]: ticket(`kind: prefactor\nsubject: ${MODULE}`) }).status, 0);
+});
+
+const SCENARIO_SUBJECT = "docs/architecture/guardrails.md#refund-part-of-a-delivered-order";
+const SCENARIO_TICKET = "docs/tickets/04-refund-end-to-end.md";
+const scenarioTicket = (blockers = "[02-refund-part-of-a-delivered-order]", subject = SCENARIO_SUBJECT) =>
+  ticket(`kind: scenario\nsubject: ${subject}${blockers ? `\nblocked_by: ${blockers}` : ""}`);
+
+test("scenario tickets", () => {
+  const { status, output } = runTickets({ [GUARDRAILS]: withScenarios(), [SCENARIO_TICKET]: scenarioTicket() });
+  assert.equal(status, 0, output);
+  // A scenario whose rules the draft closes has a ticket.
+  ticketsFail(
+    { [GUARDRAILS]: withScenarios() },
+    /guardrails\.md: scenario "Refund part of a delivered order!" names orders\.refund_window, which 02-refund-part-of-a-delivered-order closes: cut a scenario ticket with subject docs\/architecture\/guardrails\.md#refund-part-of-a-delivered-order/,
+  );
+  // A scenario none of whose rules the draft closes has none.
+  const unrelated = withScenarios(SCENARIOS.replace(/1\. .*\n/, "1. The customer picks two items: `orders.partial_refund_allowed`\n"));
+  assert.equal(runTickets({ [GUARDRAILS]: unrelated, [REFUND]: replace(", orders.partial_refund_allowed", "") }, ["tickets", "docs/tickets"]).status, 0);
+  // Its subject names a scenario by the anchor of its heading.
+  ticketsFail(
+    { [GUARDRAILS]: withScenarios(), [SCENARIO_TICKET]: scenarioTicket(undefined, "docs/architecture/guardrails.md#refund") },
+    /a scenario ticket's subject is a scenario of the guardrails file, .* found "docs\/architecture\/guardrails\.md#refund", such as docs\/architecture\/guardrails\.md#refund-part-of-a-delivered-order for "## Refund part of a delivered order!"/,
+  );
+  ticketsFail({ [SCENARIO_TICKET]: scenarioTicket(undefined, GUARDRAILS) }, /found "docs\/architecture\/guardrails\.md", but docs\/architecture\/guardrails\.md has no scenario/);
+  ticketsFail(
+    { [GUARDRAILS]: withScenarios(), [SCENARIO_TICKET]: scenarioTicket(), [EXTRA]: scenarioTicket() },
+    /scenario "Refund part of a delivered order!" is the subject of 03-something-else, 04-refund-end-to-end: every scenario has at most one ticket/,
+  );
+  ticketsFail(
+    { [GUARDRAILS]: withScenarios(), [SCENARIO_TICKET]: (content) => replace("kind: scenario", "closes: [orders.refund_window]\nkind: scenario")(scenarioTicket()) },
+    /closes rules, so it has no kind and no subject/,
+  );
+});
+
+test("a scenario ticket waits for every ticket that closes a rule its steps name", () => {
+  // Blocked through another ticket is enough.
+  const split = {
+    [GUARDRAILS]: withScenarios(),
+    [REFUND]: replace(", orders.partial_refund_allowed", ""),
+    [EXTRA]: ticket("closes: [orders.partial_refund_allowed]\nblocked_by: [02-refund-part-of-a-delivered-order]"),
+  };
+  const { status, output } = runTickets({ ...split, [SCENARIO_TICKET]: scenarioTicket("[03-something-else]") });
+  assert.equal(status, 0, output);
+  ticketsFail(
+    { ...split, [SCENARIO_TICKET]: scenarioTicket("[02-refund-part-of-a-delivered-order]") },
+    /04-refund-end-to-end\.md: is not blocked by 03-something-else, which closes orders\.partial_refund_allowed: a scenario ticket waits/,
+  );
+  ticketsFail(
+    { [GUARDRAILS]: withScenarios(), [SCENARIO_TICKET]: scenarioTicket(null) },
+    /is not blocked by 02-refund-part-of-a-delivered-order, which closes orders\.refund_window/,
+  );
 });
 
 test("blocking edges", () => {

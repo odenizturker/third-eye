@@ -33,6 +33,8 @@ const SPEC_SECTIONS = ["Purpose", "Actors", "User stories", "Rules", "Out of sco
 const DATA_SECTIONS = ["Stores", "Facts"];
 const MODULE_SECTIONS = ["Purpose", "Interface", "Rules owned"];
 const GUARDRAILS_SECTIONS = ["Gate", "Layout", "Protected", "Banned markers", "Review only"];
+const GUARDRAILS_ORDER = ["Gate", "Scenarios", "Layout", "Protected", "Banned markers", "Review only"];
+const GUARDRAILS_PATH = "docs/architecture/guardrails.md";
 const DATA_FILE = "data.md";
 const ENTRY_POINTS_FILE = "entry-points.md";
 const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "deprecated"];
@@ -40,7 +42,7 @@ const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
 const PENDING_VALUES = ["new", "changed", "retired"];
 const TICKET_STATUSES = ["open", "in-progress", "needs-architecture"];
-const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal"];
+const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal", "scenario"];
 const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
 const RULE_REF = /^([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)$/;
@@ -279,9 +281,11 @@ function checkCommonFrontmatter(doc, { types, lifecycles }) {
   }
 }
 
-function checkSections(doc, required, optional = []) {
+// Sections come in the order of `order`: the required ones, then the optional
+// ones, unless the format puts an optional section between required ones.
+function checkSections(doc, required, optional = [], order = [...required, ...optional]) {
   const found = doc.sections.map((candidate) => candidate.title);
-  const allowed = [...required, ...optional];
+  const allowed = order;
   for (const title of found) {
     if (!allowed.includes(title)) problem(doc.file, `unexpected section "# ${title}": the format has no such section`);
   }
@@ -636,7 +640,7 @@ function isSeparatorCell(cell) {
 function readGuardrails(file) {
   const doc = readDoc(file);
   checkCommonFrontmatter(doc, { types: ["Guardrails"], lifecycles: ARCH_LIFECYCLES });
-  checkSections(doc, GUARDRAILS_SECTIONS);
+  checkSections(doc, GUARDRAILS_SECTIONS, ["Scenarios"], GUARDRAILS_ORDER);
   const content = (title) => (section(doc, title)?.lines ?? []).filter((line) => line.trim());
   const bullets = (title) => content(title).filter((line) => /^[*-] /.test(line));
   const isCommand = (line) => /^`[^`]+`$/.test(line.trim());
@@ -667,7 +671,68 @@ function readGuardrails(file) {
       problem(file, `${title} must be a bullet list, or the single line "None."`);
     }
   }
+  doc.scenarios = readScenarios(doc, isCommand);
   return doc;
+}
+
+// GitHub's anchor for a heading: lower case, punctuation dropped, each space a hyphen.
+function headingAnchor(title) {
+  return title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, "").replace(/ /g, "-");
+}
+
+// The rules a scenario step passes through end the step, in backticks, separated by commas.
+const STEP = /^ {0,3}\d+[.)][ \t]+(.*)$/;
+const RULES_AT_END = /((?:`[^`]+`\s*,\s*)*`[^`]+`)[\s.]*$/;
+
+// The optional Scenarios section: its command, then one ## heading per scenario
+// holding a numbered list of steps, each ending with the rules it passes through.
+function readScenarios(doc, isCommand) {
+  const scenarios = [];
+  const found = section(doc, "Scenarios");
+  if (!found) return scenarios;
+  const { file } = doc;
+  const first = found.lines.find((line) => line.trim());
+  if (first !== undefined && !isCommand(first)) {
+    problem(file, "Scenarios: the first line must be the command that runs the scenarios, alone on the line and in backticks");
+  }
+  let scenario = null;
+  for (const line of found.lines) {
+    const title = atxHeading(line, 2);
+    if (title !== null) {
+      scenario = { name: title, anchor: headingAnchor(title), steps: [] };
+      scenarios.push(scenario);
+    } else if (scenario && line.trim()) {
+      const step = STEP.exec(line);
+      if (step) scenario.steps.push({ text: step[1], refs: [] });
+      else if (scenario.steps.length && /^\s/.test(line)) scenario.steps.at(-1).text += ` ${line.trim()}`;
+      else problem(file, `Scenarios: "## ${scenario.name}" holds "${line.trim()}", which is no step: a scenario is a numbered list of steps`);
+    }
+  }
+  if (scenarios.length === 0) {
+    problem(file, 'Scenarios: holds no scenario: give each one a "## <name>" heading with a numbered list of steps, or leave the section out');
+  }
+  const anchors = new Map();
+  for (const { name, anchor, steps } of scenarios) {
+    if (anchors.has(anchor)) {
+      problem(file, `Scenarios: "## ${name}" has the same name as "## ${anchors.get(anchor)}" (#${anchor}): a scenario ticket names its scenario by it, so every scenario has its own`);
+    } else {
+      anchors.set(anchor, name);
+    }
+    if (steps.length === 0) problem(file, `Scenarios: "## ${name}" has no steps: under it goes a numbered list of what the person does or sees`);
+    steps.forEach((step, index) => {
+      const match = RULES_AT_END.exec(step.text);
+      const names = match ? [...match[1].matchAll(/`([^`]+)`/g)].map((part) => part[1].trim()) : [];
+      const where = `Scenarios: "## ${name}", step ${index + 1}`;
+      if (names.length === 0) {
+        problem(file, `${where} must end with the rule or rules it passes through, in backticks, as \`orders.refund_window\``);
+      }
+      for (const ref of names) {
+        if (RULE_REF.test(ref)) step.refs.push(ref);
+        else problem(file, `${where} ends with "${ref}", which is no rule: name each rule as <domain>.<rule_name>`);
+      }
+    });
+  }
+  return scenarios;
 }
 
 // The naming rule of the codebase-design skill asks for a verb and its object.
@@ -852,11 +917,32 @@ function checkStoreRefs(specs, domainDocs, inScope) {
   for (const doc of domainDocs) {
     for (const { ref, domain } of doc.storeRefs ?? []) {
       if (!domains.has(domain)) continue;
-      const rule = rules.get(ref);
-      if (!rule) problem(doc.file, `Stores: names ${ref}, but there is no rule ${ref} in docs/specs/`);
-      else if (rule.retired && !awaitsArchitecture(rule.spec, inScope)) problem(doc.file, `Stores: names ${ref}, which is retired or its spec is deprecated`);
+      const why = ruleRefProblem(rules, ref, inScope);
+      if (why) problem(doc.file, `Stores: names ${ref}, ${why}`);
     }
   }
+}
+
+// Every rule a scenario step names exists in docs/specs/ and is in use, or its
+// spec still awaits architecture, as in a data file's Stores.
+function checkScenarioRefs(specs, guardrails, inScope) {
+  const { rules } = ownership(specs, []);
+  for (const { name, steps } of guardrails?.scenarios ?? []) {
+    steps.forEach(({ refs }, index) => {
+      for (const ref of refs) {
+        const why = ruleRefProblem(rules, ref, inScope);
+        if (why) problem(guardrails.file, `Scenarios: "## ${name}", step ${index + 1} names ${ref}, ${why}`);
+      }
+    });
+  }
+}
+
+// Why a rule named outside a Rules owned table cannot be named there, or null.
+function ruleRefProblem(rules, ref, inScope) {
+  const rule = rules.get(ref);
+  if (!rule) return `but there is no rule ${ref} in docs/specs/`;
+  if (rule.retired && !awaitsArchitecture(rule.spec, inScope)) return "which is retired or its spec is deprecated";
+  return null;
 }
 
 // An entry points file has an optional Types section first, one free section per
@@ -1208,6 +1294,8 @@ function checkTickets(dir, specs, architecture, inScope) {
     [...architecture.domainDocs, ...architecture.decisions, ...(architecture.guardrails ? [architecture.guardrails] : [])].map((doc) => [doc.file, doc]),
   );
   const guardrailsFile = architecture.guardrails?.file;
+  const scenarios = architecture.guardrails?.scenarios ?? [];
+  const scenarioTickets = new Map();
 
   const closedBy = new Map();
   for (const ticket of tickets) {
@@ -1228,6 +1316,18 @@ function checkTickets(dir, specs, architecture, inScope) {
       if (kind !== undefined || subject !== undefined) problem(file, "closes rules, so it has no kind and no subject");
     } else if (!TICKET_KINDS.includes(kind)) {
       problem(file, `closes no rule, so it needs a kind (${TICKET_KINDS.join(", ")}) and a subject. There is no ticket for building a layer`);
+    } else if (kind === "scenario") {
+      // The subject is a scenario of the guardrails file, by the anchor of its ## heading.
+      const [path, anchor] = typeof subject === "string" ? subject.split("#") : [];
+      const scenario = guardrailsFile && path && resolve(root, path) === guardrailsFile ? scenarios.find((candidate) => candidate.anchor === anchor) : undefined;
+      if (scenario) {
+        scenarioTickets.set(scenario, [...(scenarioTickets.get(scenario) ?? []), ticket]);
+      } else {
+        const example = scenarios.length
+          ? `, such as ${GUARDRAILS_PATH}#${scenarios[0].anchor} for "## ${scenarios[0].name}"`
+          : `, but ${GUARDRAILS_PATH} has no scenario`;
+        problem(file, `a scenario ticket's subject is a scenario of the guardrails file, as ${GUARDRAILS_PATH}#<anchor of its ## heading>, found "${subject ?? ""}"${example}`);
+      }
     } else {
       const doc = typeof subject === "string" ? archDocs.get(resolve(root, subject)) : undefined;
       if (!doc) {
@@ -1267,6 +1367,44 @@ function checkTickets(dir, specs, architecture, inScope) {
   }
 
   const byId = new Map(tickets.map((ticket) => [ticket.id, ticket]));
+
+  // A scenario is cut when the draft closes a rule its steps name, and its ticket
+  // waits, directly or through other tickets, for every ticket that closes one.
+  const blockersOf = (ticket) => {
+    const reached = new Set();
+    const queue = [ticket];
+    while (queue.length) {
+      for (const blocker of queue.pop().blockedBy) {
+        if (reached.has(blocker) || !byId.has(blocker)) continue;
+        reached.add(blocker);
+        queue.push(byId.get(blocker));
+      }
+    }
+    return reached;
+  };
+  for (const scenario of scenarios) {
+    const subject = `${GUARDRAILS_PATH}#${scenario.anchor}`;
+    const closers = new Map();
+    for (const ref of scenario.steps.flatMap((step) => step.refs)) {
+      for (const closer of closedBy.get(ref) ?? []) if (!closers.has(closer.id)) closers.set(closer.id, ref);
+    }
+    const holders = scenarioTickets.get(scenario) ?? [];
+    if (holders.length > 1) {
+      const names = holders.map((holder) => holder.id).join(", ");
+      for (const holder of holders) problem(holder.file, `scenario "${scenario.name}" is the subject of ${names}: every scenario has at most one ticket`);
+    }
+    if (closers.size && holders.length === 0) {
+      const [[id, ref]] = closers;
+      problem(guardrailsFile, `scenario "${scenario.name}" names ${ref}, which ${id} closes: cut a scenario ticket with subject ${subject}, blocked by every ticket that closes a rule its steps name`);
+    }
+    for (const holder of holders) {
+      const reached = blockersOf(holder);
+      for (const [id, ref] of closers) {
+        if (!reached.has(id)) problem(holder.file, `is not blocked by ${id}, which closes ${ref}: a scenario ticket waits, directly or through other tickets, for every ticket that closes a rule its steps name`);
+      }
+    }
+  }
+
   const state = new Map();
   const visit = (ticket, trail) => {
     if (state.get(ticket.id) === "done") return;
@@ -1332,6 +1470,7 @@ function main() {
   }
   checkOwnership(specs, owners, inScope);
   checkStoreRefs(specs, architecture.domainDocs, inScope);
+  checkScenarioRefs(specs, architecture.guardrails, inScope);
   const tickets = args.command === "tickets" ? checkTickets(resolve(root, args.ticketsDir), specs, architecture, inScope) : null;
   if (args.command === "tickets") {
     // Tickets are cut only from a design the user has confirmed.

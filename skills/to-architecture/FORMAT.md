@@ -396,7 +396,7 @@ with its reason when the reason is not obvious:
 
 ## Guardrails file
 
-`docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, where a domain's code lives, and what only the user may change.
+`docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, the main flows tested end to end, where a domain's code lives, and what only the user may change.
 
 ```markdown
 ---
@@ -416,6 +416,19 @@ verified:
 
 Type checking, linting and every test. Work is done only when it exits 0. CI runs it on each pull request merged with
 the latest `main`, through a merge queue.
+
+# Scenarios
+
+`pnpm e2e`
+
+Maestro flows on an Android emulator. CI runs them on each pull request, apart from the gate, because they need a phone
+emulator.
+
+## Refund part of a delivered order
+
+1. The customer is told an order of three items was delivered, and opens it: `orders.delivery_notice`, `orders.order_privacy`
+2. They ask for a refund of two of the items, 10 days after delivery: `orders.refund_window`, `orders.partial_refund_allowed`
+3. The order shows those two items as refunded: `orders.partial_refund_allowed`
 
 # Layout
 
@@ -447,13 +460,14 @@ the latest `main`, through a merge queue.
 
 ### Sections
 
-All five sections appear, in this order.
+The sections appear in this order: Gate, Scenarios, Layout, Protected, Banned markers, Review only. All but Scenarios always appear.
 
 - **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. CI runs it on the result of merging a pull request with the latest main branch (a merge queue), so two pull requests that pass alone cannot break main together. Write the command even if it does not exist yet; `lifecycle: architected` tells `to-tickets` to build it first.
+- **Scenarios:** the end-to-end tests: each drives one main flow through the app the way a person would, across features, such as a Maestro flow or a Playwright test. Every rule is already tested where its Rules owned row says, so a scenario only catches the wiring between the parts: a renamed field, a screen that opens the next one with the wrong parameter. The first line is the command that runs them, alone on the line and in backticks. Below it, a sentence or two on where it runs, such as in CI apart from the gate when it needs a phone emulator. Then one `## <name>` per scenario, holding a numbered list of steps. Each step is a short sentence of what the person does or sees, and ends with the rules it passes through, in backticks as `<domain>.<rule_name>`, separated by commas. A scenario adds no behaviour: every step is behaviour some rule already states, and a scenario owns no rule. Write one only for a flow the user names as a main one; it is not a place to test every rule again. `to-tickets` cuts a scenario's ticket once the rules its steps name are being built. Leave the section out when there are none.
 - **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder; every other placeholder in the pattern is explained below it, with its values. Then how other domains may reach in, and, one bullet each, how a domain adds to what every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines. How the code inside a domain is split is the implementer's. This is the only place in the bundle that names a code location.
 - **Protected:** one bullet per path or glob, in backticks, optionally followed by why. These change only with the user's approval, never as a side effect of other work: tool configuration, the gate's own script, CI, and this file, which is always listed. Only a ticket whose subject they are changes them (the `gate` ticket, which also creates them in a new project), and the user approves the change by reviewing its pull request.
 - **Banned markers:** one bullet per piece of text that switches a check off, in backticks: suppression comments, skipped tests. The gate fails when one appears in the code. `None.` when the stack has none.
-- **Review only:** rules no tool can enforce yet that only a reviewer checks, one bullet each. Reviewers read this list; implementers are handed only Gate and Layout. A rule an implementer must follow goes into `contract-conventions.md`. It starts as `None.` and grows only from review findings.
+- **Review only:** rules no tool can enforce yet that only a reviewer checks, one bullet each. Reviewers read this list; implementers are handed only Gate and Layout, and a scenario ticket's implementer its scenario too. A rule an implementer must follow goes into `contract-conventions.md`. It starts as `None.` and grows only from review findings.
 
 ### What never goes in
 
