@@ -9,7 +9,7 @@ them.
 
 ```mermaid
 flowchart TD
-    grill[grill-with-docs] --> spec[to-spec] --> arch[to-architecture] --> tickets[to-tickets]
+    grill[grill-with-docs] --> spec[to-spec] --> arch[to-architecture] --> tickets[to-tickets] --> implement[implement]
     survey[improve-codebase-architecture] -->|candidate changes a contract| arch
 
     grill -.->|always| grilling([grilling])
@@ -27,9 +27,12 @@ flowchart TD
     spec -.->|after writing| check([check-docs])
     arch -.->|after writing| check
     tickets -.->|before publishing| check
+    implement -.->|reading a ticket| check
+    implement -.->|shaping the code| design
+    implement -.->|after building| codereview(["implement:<br/>up to six reviewers,<br/>two rounds"])
 
     classDef helper stroke-dasharray: 4 4
-    class grilling,review,specreview,discuss,research,design,twice,check helper
+    class grilling,review,specreview,codereview,discuss,research,design,twice,check helper
 ```
 
 ## Skills
@@ -40,6 +43,7 @@ flowchart TD
 | [to-spec](skills/to-spec/SKILL.md)                                             | Turns the decisions from a grilling session into feature specs under `docs/specs/<domain>/`: business rules with concrete examples and user stories, no technical decisions. Creates new specs or updates existing ones in place, records which other specs each one needs, and asks only when a new decision is needed. After writing, one reviewer per spec domain checks the whole bundle for contradictions and gaps.                                                                                        |
 | [to-architecture](skills/to-architecture/SKILL.md)                             | Designs the contracts of the whole system from the draft or deprecated specs, or for an architecture-only change: what each domain stores, every entry point and its contract, the shared modules that decide a rule once for several entry points, and which of them owns each rule, plus the libraries every domain uses and the guardrails file (the gate command, where each domain's code lives, what only you may change), written as living target-state docs under `docs/architecture/`. Everything behind the contracts is left to the implementer. Before you confirm, six reviewers check that every rule can be tested at its owner, the stores, what is left open that implementers would build differently, failures, consistency and open guesses. |
 | [to-tickets](skills/to-tickets/SKILL.md)                                       | Cuts tickets from the gap between the architecture docs and the code: vertical slices that each close whole spec rules and declare what blocks them, published as GitHub issues or as files under `docs/tickets/`. A ticket carries no implementation detail.                                                            |
+| [implement](skills/implement/SKILL.md)                                         | Builds one ticket into a pull request: test-first, one failing test per spec example. Then up to six fresh reviewers (correctness, spec and tests, security and privacy, readability and conciseness, maintainability, and design when something visible changes) look at it in at most two rounds, and their opinion on merging is posted on the pull request as advice. Run it again to answer your comments there: each answer starts with a tag, `[question]`, `[valid]`, `[nice-to-have]` or `[disagree]`. It never merges. |
 | [improve-codebase-architecture](skills/improve-codebase-architecture/SKILL.md) | Surveys the codebase for deepening opportunities and presents them as a visual HTML report. The candidate you pick goes on to an architecture-only `to-architecture` session when it changes a contract; otherwise it is implemented directly.                                                                                                                                            |
 
 The skills above are the ones you run. The skills below are loaded by the model when a task needs them (you can run them
@@ -49,7 +53,7 @@ too):
 |----------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [grilling](skills/grilling/SKILL.md)               | The interview itself: rounds of numbered questions, each with a recommended answer, until every branch of the design tree is resolved. Used by `grill-with-docs`, `to-spec` and `to-architecture`.                                                                       |
 | [discuss](skills/discuss/SKILL.md)                 | Opens a copy of the session in the background where you talk a round of questions through. Only the answers you approve, with their reasons, come back to the main session; the copy is then removed. Used by `grilling` and `to-architecture`. |
-| [codebase-design](skills/codebase-design/SKILL.md) | The deep-module vocabulary, the design rules and the naming rule for interfaces, plus "design it twice": parallel sub-agents that design an interface several ways before you choose. Used by the implementer behind every contract, and by `to-architecture` for a shared module's interface.                                                                                                                        |
+| [codebase-design](skills/codebase-design/SKILL.md) | The deep-module vocabulary, the design rules and the naming rule for interfaces, plus "design it twice": parallel sub-agents that design an interface several ways before you choose. Used by `implement` behind every contract, and by `to-architecture` for a shared module's interface.                                                                                                                        |
 | [research](skills/research/SKILL.md)               | Answers a question about something outside the repo from primary sources, in a background agent, and saves the cited findings under `docs/research/`.                                                                                                                    |
 | [check-docs](skills/check-docs/SKILL.md)           | A script that checks `docs/specs/`, `docs/architecture/` and ticket drafts against their formats: rule ownership, that every entry point and shared module is a place some rule is tested at, rule names, operation names, the guardrails file, frontmatter, sections, links, indexes, and the specs' needs, from which it prints the build order. Used by `to-spec`, `to-architecture` and `to-tickets`. |
 
@@ -115,8 +119,8 @@ update when the version changes.
 
 ## Credits and license
 
-`grill-with-docs`, `grilling`, `codebase-design`, `research`, `improve-codebase-architecture` and `to-tickets` are
-adapted from [Matt Pocock](https://github.com/mattpocock)'s [skills](https://github.com/mattpocock/skills) (MIT).
+`grill-with-docs`, `grilling`, `codebase-design`, `research`, `improve-codebase-architecture`, `to-tickets` and
+`implement` are adapted from [Matt Pocock](https://github.com/mattpocock)'s [skills](https://github.com/mattpocock/skills) (MIT).
 Adapted skills credit their author at the end of their `SKILL.md` and carry the upstream license in their own folder, so
 the notice travels with the skill when it is copied.
 
