@@ -39,8 +39,8 @@ const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "dep
 const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
 const PENDING_VALUES = ["new", "changed", "retired"];
-const TICKET_STATUSES = ["open", "in-progress", "needs-architecture"];
-const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal"];
+const TICKET_STATUSES = ["open", "in-progress", "needs-architecture", "needs-decision"];
+const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal", "follow-up"];
 const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
 const RULE_REF = /^([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)$/;
@@ -1186,6 +1186,11 @@ function readTicket(file) {
     problem(file, "status is needs-architecture, so reason must say what the contract lacks");
   }
   if (fm.reason !== undefined && fm.status !== "needs-architecture") problem(file, "reason belongs only to status: needs-architecture");
+  if (fm.kind === "follow-up" && (typeof fm.why !== "string" || !fm.why.trim())) {
+    problem(file, "is a follow-up, so why must say what has to be done or decided");
+  }
+  if (fm.why !== undefined && fm.kind !== "follow-up") problem(file, "why belongs only to kind: follow-up");
+  if (fm.status === "needs-decision" && fm.kind !== "follow-up") problem(file, "status needs-decision belongs only to kind: follow-up");
   if (doc.prose.some((line) => line.trim()) || doc.sections.length) {
     problem(file, "has a body: a ticket is its frontmatter only. What to build is in the spec, the shape is in the architecture docs");
   }
@@ -1228,6 +1233,10 @@ function checkTickets(dir, specs, architecture, inScope) {
       if (kind !== undefined || subject !== undefined) problem(file, "closes rules, so it has no kind and no subject");
     } else if (!TICKET_KINDS.includes(kind)) {
       problem(file, `closes no rule, so it needs a kind (${TICKET_KINDS.join(", ")}) and a subject. There is no ticket for building a layer`);
+    } else if (kind === "follow-up") {
+      if (typeof subject !== "string" || !subject || !existsSync(resolve(root, subject))) {
+        problem(file, `subject must be a file that exists, as a path from the project root, found "${subject ?? ""}"`);
+      }
     } else {
       const doc = typeof subject === "string" ? archDocs.get(resolve(root, subject)) : undefined;
       if (!doc) {

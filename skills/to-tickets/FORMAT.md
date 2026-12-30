@@ -11,10 +11,11 @@ it is shaped is in the architecture docs, and how to write it is the implementer
 | Closes           | The rules this ticket closes, as `<domain>.<rule_name>`                                                                  |
 | Kind and subject | Only on a ticket that closes no rule. See below                                                                          |
 | Blocked by       | The tickets that must be done before this one can start. Empty when it can start now                                     |
-| Status           | `open` when cut, `in-progress` while someone is implementing it, `needs-architecture` when the implementer found the contract wrong. A finished ticket is deleted (local) or closed (GitHub) |
+| Status           | `open` when cut, `in-progress` while someone is implementing it, `needs-architecture` when the implementer found the contract wrong, `needs-decision` while a follow-up waits for the user. A finished ticket is deleted (local) or closed (GitHub) |
 
 A ticket has no description, no acceptance criteria, no pointer into the architecture docs, no file paths and no code.
-Each of those already lives somewhere else, and a copy here would drift from it.
+Each of those already lives somewhere else, and a copy here would drift from it. A follow-up is the one ticket that says
+in its own words what it is for, because nothing else does.
 
 ## Reading a ticket
 
@@ -49,13 +50,13 @@ The same for every ticket, so it is written here once and never on a ticket:
   opened at its route, with the network faked at its edge; a shared module through its Interface; a job by running
   it. Only outside services are faked.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
-- For a ticket that closes no rule, the code matches its subject doc.
+- For a ticket that closes no rule, the code matches its subject doc. For a follow-up, what its Why asks for is there.
 - The gate command exits 0.
 
 ## Tickets that close no rule
 
-Allowed in four cases only. Each names its `kind` and its `subject`, an architecture doc given as a path from the
-project root.
+Allowed in five cases only. Each names its `kind` and its `subject`, an architecture doc given as a path from the
+project root; a follow-up's subject may be any file.
 
 | Kind           | When                                                                                                               | Subject                                  |
 |----------------|--------------------------------------------------------------------------------------------------------------------|------------------------------------------|
@@ -63,6 +64,14 @@ project root.
 | `prefactor`    | Existing code has to be reshaped before a slice can land: make the change easy, then make the easy change | The architecture doc the code is moved towards |
 | `architecture` | An architecture-only change with no rule behind it: splitting a table, merging two endpoints, a step of a wide refactor | The data, entry points, shared module or decision doc that changed |
 | `removal`      | A shared module or decision is marked for removal, or the code has an entry point, store or column the docs no longer list | The doc with `status: deprecated`, or the data or entry points file it was deleted from |
+| `follow-up`    | `implement` met work that no open ticket holds, or a question for the user. Only `implement` opens one             | The file or doc it is about              |
+
+A follow-up also has a **Why**: what has to be done or decided and what happens if it is not, in at most three
+sentences, ending with the ticket or pull request it was met in. "Order numbers are sorted as text, so 10 comes before 9
+in the export. Met in #41." Its status is `open` when the work is clear, and `needs-decision` when the user has to answer
+first: a question, or a change to a protected file or to the contract. The answer is written on the ticket (a comment on
+the issue, in `why` in a local file) and its status becomes `open`; an answer that changes the contract goes to
+`to-architecture` instead.
 
 Anything else closes at least one rule. In particular there is no ticket for building a layer ("create the
 repositories", "set up the controllers"): new infrastructure is built by the first slice that needs it.
@@ -107,8 +116,23 @@ subject: docs/architecture/guardrails.md
 ---
 ```
 
+A follow-up that waits for the user:
+
+```markdown
+---
+type: Ticket
+title: Decide how long an export file is kept
+status: needs-decision
+kind: follow-up
+subject: docs/architecture/orders/data.md
+why: "Export files are never deleted, so a customer's addresses stay in storage for good. Met in 02-refund-part-of-a-delivered-order."
+---
+```
+
 - `closes` and `kind`/`subject` never appear together. `blocked_by` is omitted when nothing blocks the ticket.
 - `reason` appears only with `status: needs-architecture`, and always with it.
+- `why` appears only with `kind: follow-up`, and always with it. So does `status: needs-decision`, when the user has to
+  answer first.
 - `blocked_by` names other tickets by file name without `.md`.
 - The file has frontmatter and no body.
 - `docs/tickets/` has no index. A finished ticket's file is deleted; git keeps the history.
@@ -130,8 +154,16 @@ lines in the issue body:
 **Subject:** docs/architecture/guardrails.md
 ```
 
-- The title is the issue title. The status is the issue's state: open, open with the label `in-progress` or
-  `needs-architecture`, or closed. The reason for `needs-architecture` is a comment on the issue.
+```markdown
+**Kind:** follow-up
+
+**Subject:** apps/server/src/orders/export.ts
+
+**Why:** Order numbers are sorted as text, so 10 comes before 9 in the export. Met in #41.
+```
+
+- The title is the issue title. The status is the issue's state: open, open with the label `in-progress`,
+  `needs-architecture` or `needs-decision`, or closed. The reason for `needs-architecture` is a comment on the issue.
 - Leave out the Blocked by line when nothing blocks the ticket.
 - The body holds these lines and nothing else.
 

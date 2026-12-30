@@ -50,7 +50,7 @@ Break the work into **tracer-bullet** tickets.
 - The ticket that closes a rule tests every example where it falls, at a linked entry point or operation of another file too. When another ticket builds that entry point or operation, the closing ticket is blocked by it: a rule owned by `POST /orders/{orderId}/delivery` whose example falls on `GET /customers/{customerId}/orders` waits for the ticket that builds that endpoint, and still closes the whole rule.
 - Any prefactoring comes first, as its own ticket.
 - Each table, each shared module and each piece of infrastructure (the server's start-up, the database connection, the app's shell) is built by exactly one ticket: the first slice that needs it. That ticket builds a table whole, every column its data file lists, never column by column. Every other ticket that needs it is blocked by that one, so two tickets running in parallel never build the same thing.
-- A ticket that closes no rule is allowed only in the four cases in FORMAT.md. Never cut a ticket for a layer.
+- A ticket that closes no rule is allowed only in the cases in FORMAT.md, and a `follow-up` is `implement`'s to open, not yours. Never cut a ticket for a layer.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
 
 Give each ticket its **blocking edges**: the tickets that must be done before it can start. Add an edge only when the blocker genuinely gates the work; a ticket with no blockers can start immediately.

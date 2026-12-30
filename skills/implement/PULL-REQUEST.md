@@ -24,6 +24,11 @@ A customer can refund some of the items of a delivered order.
 
 - The refund receipt screen is blank: its rules are closed by #47.
 
+## Follow-ups
+
+- #52 waits for your answer: how long is an export file kept?
+- #53 sorts order numbers as numbers in the export.
+
 ## Worth knowing
 
 - Refunds are locked per order, so two requests at once cannot refund the same item.
@@ -32,6 +37,7 @@ A customer can refund some of the items of a delivered order.
 - **Before you merge:** manual work outside the code, one checkbox each. It comes first because nothing else in the pull request reminds the user of it.
 - **What works now:** what a person can do now, then each closed rule with its tests. For a ticket that closes no rule, what the subject doc asked for.
 - **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.
+- **Follow-ups:** each follow-up ticket opened, and each open ticket that got a comment, in one line; the ones that wait for the user's answer first.
 - **Worth knowing:** a column added to a data file, a contract remark from the review, a choice behind the contract that a later ticket will meet. Three lines at most.
 - When the design reviewer took photographs and the project says how to show them on a pull request, add **Screens**: the design and the screen side by side, one row per state.
 
@@ -84,7 +90,7 @@ The user's comments are read as a colleague's: worth taking seriously, and not a
 - A comment that makes two points gets one tagged paragraph for each.
 - Answer in the comment's own thread. A comment without one, in the general conversation or a review's summary, gets a new comment: the tag, then a link to the comment it answers. When the user's reply changes how you take it, start the next answer with the new tag: the last tag in a thread is the one that counts.
 - A comment by anyone but the user is answered the same way, but its change waits for the user.
-- When the user decides on a `[nice-to-have]` or a `[disagree]`, do what they decided.
+- When the user decides on a `[nice-to-have]` or a `[disagree]`, do what they decided. When that is "yes, but not in this pull request", open a follow-up for it and link it in the answer.
 
 A `[valid]` answer ends with where the problem got through, so the skills and docs can be improved later:
 

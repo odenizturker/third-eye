@@ -15,8 +15,8 @@ When the user commented on a pull request this skill opened, go straight to [Ans
 
 ## 1. Take the ticket
 
-1. Read the ticket. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress` or `needs-architecture`.
-2. Read what the ticket stands for, as "Reading a ticket" in the `to-tickets` skill's [FORMAT.md](../to-tickets/FORMAT.md) lists it: the rules it closes, the contract that owns them, `docs/architecture/contract-conventions.md`, and Gate, Layout, Protected and Banned markers in `docs/architecture/guardrails.md`. Call the Skill tool with `check-docs` for the `coverage` table, and with `codebase-design` for how to shape the code. For a ticket that closes no rule, read its subject doc.
+1. Read the ticket and its comments. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress`, `needs-architecture` or `needs-decision`.
+2. Read what the ticket stands for, as "Reading a ticket" in the `to-tickets` skill's [FORMAT.md](../to-tickets/FORMAT.md) lists it: the rules it closes, the contract that owns them, `docs/architecture/contract-conventions.md`, and Gate, Layout, Protected and Banned markers in `docs/architecture/guardrails.md`. Call the Skill tool with `check-docs` for the `coverage` table, and with `codebase-design` for how to shape the code. For a ticket that closes no rule, read its subject doc; for a follow-up, its Why says what to do.
 3. When the ticket shows something to a person and the project has designs, look at the design states its rules describe. The project's own instructions (`CLAUDE.md`, `AGENTS.md`) say where the designs are and which source wins where they differ.
 4. Work on a branch of its own, cut from the latest main branch, named `ticket/<number>-<slug>`. When the session already runs in a fresh worktree, use that one.
 5. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
@@ -30,11 +30,20 @@ Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one examp
 - **Needed, but built by a later ticket** (a screen a button opens, a function another domain will fill): create it empty, a blank screen or a function that does nothing. When its contract returns something, return the most harmless answer the contract allows: `{ isMarketingAllowed: false }`, not `true`. List it in the pull request.
 - **An example of this ticket needs it to pass** (a date's month name comes from a translation module a later ticket closes the rules of): build the part the example needs, for real, by its contract, and list it in the pull request.
 - **Needed, but done outside the code** (an account at a provider, a key, a DNS record, a legal text): build everything around it, read it from configuration or put a marked placeholder in its place, and list it in the pull request as manual work.
-- Everything else the ticket does not close stays out: another ticket has it.
+- Everything else the ticket does not close stays out: another ticket has it, or a follow-up gets it.
 
 A `gate` ticket has no examples. It builds what the guardrails file describes: the gate command, CI running it, every protected file complete, and the smallest package each of them needs to run, so that later tickets need not touch a protected file. Show that each check works by making it fail once on a deliberate mistake.
 
 Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
+
+### Follow-up tickets
+
+What you meet outside the ticket is not built here, and it is not lost either. It is work the ticket does not cover (a bug in code it only calls, a check worth adding), or a question for the user that this ticket can be finished without (how long is an export file kept?). Look for an open ticket that already covers it:
+
+- **There is one:** add a comment to that ticket, or to `why` when it is a local follow-up. The ticket that writes the first database query is where "the server's error log prints the values of a failed query" belongs.
+- **There is none:** open a `follow-up`, as "Tickets that close no rule" in the `to-tickets` skill's FORMAT.md describes it: `open` when the work is clear, `needs-decision` when the user has to answer first. On GitHub it gets the labels `ticket` and, for a question, `needs-decision`, created when the repo does not have them.
+
+A follow-up is worth a session of its own or an answer from the user. Something smaller is fixed when it is in code this ticket writes, and otherwise is one line under Worth knowing in the pull request. What the user must do before this merge stays in the pull request, under Before you merge. Never start on a follow-up in the same pull request.
 
 ## 3. Review
 
@@ -52,7 +61,7 @@ Never merge the pull request, never approve it, and never change a doc's `lifecy
 
 ## 5. Report
 
-In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, and the empty stand-ins. When you stopped instead, the reason and what would unblock the ticket.
+In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket.
 
 ---
 
