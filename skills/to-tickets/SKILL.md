@@ -102,7 +102,7 @@ Change nothing else in a spec or an architecture doc, and do not touch code.
 
 ### 8. Report
 
-List the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is implementing the tickets that nothing blocks.
+List the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is running `implement` on a ticket that nothing blocks, starting with the `gate` ticket when there is one.
 
 ## Rules of thumb
 

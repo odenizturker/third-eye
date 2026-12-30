@@ -1,0 +1,102 @@
+# Pull request
+
+Everything here is read on a phone by someone who did not see the work. Short lines, links to the place, no story of how it was built.
+
+## Description
+
+The title is the ticket's title. The body holds these sections, leaving out the ones with nothing to say:
+
+```markdown
+Closes #41
+
+## Before you merge
+
+- [ ] Create the refund webhook at the payment provider and put its secret in `PAYMENT_WEBHOOK_SECRET`.
+
+## What works now
+
+A customer can refund some of the items of a delivered order.
+
+- `orders.refund_window`: 3 tests in `refunds.test.ts`
+- `orders.partial_refund_allowed`: 2 tests in `refunds.test.ts`
+
+## Empty for now
+
+- The refund receipt screen is blank: its rules are closed by #47.
+
+## Worth knowing
+
+- Refunds are locked per order, so two requests at once cannot refund the same item.
+```
+
+- **Before you merge:** manual work outside the code, one checkbox each. It comes first because nothing else in the pull request reminds the user of it.
+- **What works now:** what a person can do now, then each closed rule with its tests. For a ticket that closes no rule, what the subject doc asked for.
+- **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.
+- **Worth knowing:** a column added to a data file, a contract remark from the review, a choice behind the contract that a later ticket will meet. Three lines at most.
+- When the design reviewer took photographs and the project says how to show them on a pull request, add **Screens**: the design and the screen side by side, one row per state.
+
+A local ticket has no `Closes` line: its file is deleted in the pull request. When the project has no remote at all, the branch is the result, and the description and the opinion go into the report.
+
+## Opinion
+
+Once CI has finished, post one comment. You assemble it and add no judgement: the colours and reasons are the reviewers', word for word, except where the last list in [REVIEW.md](REVIEW.md) changes them.
+
+```markdown
+### 🟡 Human review recommended
+
+| Point of view | Opinion | Because |
+|---|---|---|
+| Correctness | 🟢 | Every example holds, also with two requests at once |
+| Spec and tests | 🟢 | Both rules are built whole and tested |
+| Security and privacy | 🟡 | A refund's amount is logged with the customer's id: is that allowed? Look at `refunds.ts:41` |
+| Readability and conciseness | 🟢 | No findings |
+| Maintainability | 🟢 | One minor finding, fixed |
+| Design | ⚪ | Not checked: the emulator does not start on this machine |
+
+**Findings:** 6 found, 4 fixed, 2 rejected, 0 open
+**Rejected:** "Cache the order" (nothing reads it twice); "Split `requestRefund`" (it does one job)
+
+<sub>For commit `a1b2c3d`. Advice only: the decision is yours.</sub>
+```
+
+The heading is the worst colour in the table, by rule:
+
+| Heading | When |
+|---|---|
+| `### 🟢 Approval recommended` | every opinion is green |
+| `### 🟡 Human review recommended` | at least one is yellow, none is red |
+| `### 🔴 Not ready to merge` | one is red, or CI is not green |
+
+⚪ `Not checked` changes no colour. Use these headings exactly: they are how the opinions are found and compared with what the user did.
+
+## Answering comments
+
+The user's comments are read as a colleague's: worth taking seriously, and not always a request. Some only ask, some are ideas, and some are wrong. Check each one against the code, the spec and the contract before you decide, and start your answer with the **tag** that says how you took it:
+
+| Tag | The comment is | What you do |
+|---|---|---|
+| `[question]` | asked to understand | Answer it. Change no code |
+| `[valid]` | a real problem | Fix it, with a failing test first when it is a bug. Say what was wrong and the commit that fixes it |
+| `[nice-to-have]` | an improvement the ticket does not need | Say whether you would do it and what it costs. Change nothing until the user decides |
+| `[disagree]` | a request you think is wrong | Say why, with the line, rule or doc that shows it. Change nothing until the user decides |
+
+- When you cannot tell a question from a request ("why is this a separate function?"), it is a `[question]`: answer it, and offer the change in the same answer.
+- A comment that makes two points gets one tagged paragraph for each.
+- Answer in the comment's own thread. A comment without one, in the general conversation or a review's summary, gets a new comment: the tag, then a link to the comment it answers. When the user's reply changes how you take it, start the next answer with the new tag: the last tag in a thread is the one that counts.
+- A comment by anyone but the user is answered the same way, but its change waits for the user.
+- When the user decides on a `[nice-to-have]` or a `[disagree]`, do what they decided.
+
+A `[valid]` answer ends with where the problem got through, so the skills and docs can be improved later:
+
+```markdown
+[valid] A refund on the 30th day was refused, because the days were counted in UTC. Fixed in `d4e5f6a`.
+Gap: implementer, the contract names the customer's time zone. Missed by: correctness.
+```
+
+- **Gap** is the earliest step that could have prevented it: `spec`, `architecture`, `ticket` or `implementer`, with the reason in a few words.
+- **Missed by** is the reviewer whose point of view covers it, or `none` when no point of view does.
+- When the contract has to change, do as step 1 of [SKILL.md](SKILL.md) says. When the spec has to change, leave the rule as it is and say that `to-spec` has to change it. Either way the problem stays open, so post a new opinion: red, naming it.
+
+The tag also marks the comment as an agent's, since an agent often writes from the user's own account. A comment that starts with neither a tag nor an opinion heading is the user's.
+
+After changing code, run the gate and push. Then give the changes to every reviewer that has a colour in the last opinion, in one round with the second-round prompt of [REVIEW.md](REVIEW.md), the user's comments in place of the findings. In a new session, where the first reports are gone, start each reviewer fresh with the first-round prompt and its row of the last opinion. Post a new opinion comment. The older one stays, so the two can be compared.

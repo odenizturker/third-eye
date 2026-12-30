@@ -1,0 +1,59 @@
+---
+name: implement
+description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. Also answers the user's comments on that pull request."
+argument-hint: "<ticket: an issue number or a file under docs/tickets/>"
+disable-model-invocation: true
+---
+
+# Implement
+
+Turn one **ticket** into one pull request the user can decide on. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide: don't ask the user about it.
+
+The work runs unattended. You stop for the user in three cases only: the ticket cannot start, the contract cannot carry a rule (both step 1), or the gate cannot run on this machine because a tool is missing that you cannot install. Name the tool then; never make the gate do less.
+
+When the user commented on a pull request this skill opened, go straight to [Answering comments](PULL-REQUEST.md#answering-comments).
+
+## 1. Take the ticket
+
+1. Read the ticket. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress` or `needs-architecture`.
+2. Read what the ticket stands for, as "Reading a ticket" in the `to-tickets` skill's [FORMAT.md](../to-tickets/FORMAT.md) lists it: the rules it closes, the contract that owns them, `docs/architecture/contract-conventions.md`, and Gate, Layout, Protected and Banned markers in `docs/architecture/guardrails.md`. Call the Skill tool with `check-docs` for the `coverage` table, and with `codebase-design` for how to shape the code. For a ticket that closes no rule, read its subject doc.
+3. When the ticket shows something to a person and the project has designs, look at the design states its rules describe. The project's own instructions (`CLAUDE.md`, `AGENTS.md`) say where the designs are and which source wins where they differ.
+4. Work on a branch of its own, cut from the latest main branch, named `ticket/<number>-<slug>`. When the session already runs in a fresh worktree, use that one.
+5. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
+
+**The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason (a comment on the issue, `reason` in a local file), and report it. The one change you may make is a column only the domain's own code reads, added to the data file in the same pull request.
+
+## 2. Build it test-first
+
+Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one example, one failing test at the place its Rules owned row names, the code that makes it pass, a commit when it stands on its own.
+
+- **Needed, but built by a later ticket** (a screen a button opens, a function another domain will fill): create it empty, a blank screen or a function that does nothing. When its contract returns something, return the most harmless answer the contract allows: `{ isMarketingAllowed: false }`, not `true`. List it in the pull request.
+- **An example of this ticket needs it to pass** (a date's month name comes from a translation module a later ticket closes the rules of): build the part the example needs, for real, by its contract, and list it in the pull request.
+- **Needed, but done outside the code** (an account at a provider, a key, a DNS record, a legal text): build everything around it, read it from configuration or put a marked placeholder in its place, and list it in the pull request as manual work.
+- Everything else the ticket does not close stays out: another ticket has it.
+
+A `gate` ticket has no examples. It builds what the guardrails file describes: the gate command, CI running it, every protected file complete, and the smallest package each of them needs to run, so that later tickets need not touch a protected file. Show that each check works by making it fail once on a deliberate mistake.
+
+Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
+
+## 3. Review
+
+Follow [REVIEW.md](REVIEW.md): reviewers with fresh contexts each take one point of view, you fix or reject what they find, and they look at the fixes once more. Two rounds at most.
+
+Run the gate again after the last change.
+
+## 4. Open the pull request
+
+Follow [PULL-REQUEST.md](PULL-REQUEST.md): push the branch, open the pull request, wait for CI, then post the reviewers' opinion on merging as a comment.
+
+When CI fails, fix the cause and push again; [REVIEW.md](REVIEW.md) says what a change after the last review does to the opinion. A failure you cannot fix after three attempts is reported in the opinion, which is then red.
+
+Never merge the pull request, never approve it, and never change a doc's `lifecycle`.
+
+## 5. Report
+
+In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, and the empty stand-ins. When you stopped instead, the reason and what would unblock the ticket.
+
+---
+
+_Credit: the shape (test-first, then a review by sub-agents) and [TDD.md](TDD.md) are adapted from [Matt Pocock](https://github.com/mattpocock)'s [`implement`](https://github.com/mattpocock/skills/tree/main/skills/engineering/implement), [`tdd`](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) and [`code-review`](https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review) skills in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `558baad`). Here the places to test come from the architecture docs instead of a question to the user, the review has up to six points of view and two rounds, and it ends in an opinion on merging. Used under the MIT License: see [LICENSE](./LICENSE)._

@@ -1,0 +1,114 @@
+# Review
+
+You wrote the code, so you are the worst judge of it. Reviewers who did not see you work each look at it from one point of view, because one reviewer asked for everything finds the loudest problem and stops. Their colours at the end become the opinion on the pull request.
+
+There are two rounds at most. A third rarely finds a bug and often starts undoing the second.
+
+## 1. First round
+
+Dispatch one sub-agent per point of view below, in parallel, each with a fresh context window and the prompt that follows. **Design** is dispatched only when the diff changes something a person sees.
+
+Fill in the prompt and nothing more: a reviewer who is told your reasons and doubts sees the code through your eyes.
+
+```
+You are reviewing the code of one ticket before its pull request is opened.
+You did not write it. Change no files in the repository.
+
+The change: run `[DIFF COMMAND]`. Read the files around it as you need.
+The ticket: [TICKET]. It closes these rules: [RULES, or the kind and subject].
+Empty on purpose, or waiting for work outside the code: [EACH STAND-IN AND
+MANUAL STEP, or none]. Report one only when it does harm as it is.
+Read each rule and its examples in docs/specs/, the entry points file or
+shared module that owns it, the data file of its domain,
+docs/architecture/contract-conventions.md, docs/architecture/guardrails.md
+(its Review only section is for you), GLOSSARY.md, and the project's
+instructions (CLAUDE.md, AGENTS.md).
+
+Your point of view, and the only one you report on: [POINT OF VIEW]
+
+- The contract in docs/architecture/ is settled. If the code follows it and
+  it is wrong, report that with Kind: contract.
+- Leave out what the gate already checks, what the ticket did not touch, and
+  matters of taste.
+- Check each finding against the code before you report it. When a finding
+  says that something goes wrong when the code runs, give the test or the
+  command that shows it, with the outcome you expect, so the author can run
+  it. Say "not run" when you did not.
+
+Report, most important first:
+
+FINDING: <what is wrong, in one sentence>
+Weight: <important: a person would be right to stop the merge for it |
+        minor: better, but the merge need not wait>
+Kind: <code | contract>
+Where: <file:line>
+Why: <what goes wrong, for whom, in a concrete situation>
+Shown by: <the test or command and its expected outcome, or the line, rule
+          or doc that settles it>
+Fix: <the change you would make>
+
+Then your opinion on merging, from your point of view alone:
+
+OPINION: <green | yellow | red>
+Because: <one sentence>
+Look at: <file:line and the question a person should answer there; only for
+         yellow>
+
+- green: nothing here needs a person. Minor findings don't change that.
+- yellow: no known important problem, but you can name one place a person
+  has to look at, and why you could not settle it yourself.
+  "Deleting an order deletes its invoices for good: is that meant?" is
+  yellow. A general feeling of risk is green.
+- red: an important finding is open.
+
+"No findings, green" is a good result, not a failure.
+```
+
+## The points of view
+
+1. **Correctness.** Does the code do the right thing in every situation, not only in the examples? Follow the data through: empty and missing values, the boundaries, two requests at once, the same request twice, an outside service that fails or is slow, a transaction that stops halfway, time zones. For a change that cannot be undone once it runs (a migration that drops data, a deletion, a message sent to people), say so in the opinion.
+2. **Spec and tests.** Is each rule built whole, exactly as its statement and examples say, and nothing beyond the ticket? Does the code match the contract's types, results and constraints? For each example, find its test: is it at the place Rules owned names, does it take its expected value from the example, and would it fail if you broke the behaviour? Look for behaviour no rule asks for.
+3. **Security and privacy.** Take the caller who should not get through: signed out, someone else's id, a changed request. Does every way in check who is asking, and does it reveal that something hidden exists? Is input checked where it arrives? Where do personal data, tokens and secrets go: logs, errors, results with a field too many, a service that may not have them?
+4. **Readability and conciseness.** Can someone who has never seen this code follow it from top to bottom once? Names that say what they hold, by the naming rule of the `codebase-design` skill and the glossary's words; one job per function; no code, parameter, comment or case that could be deleted without losing anything; the plain way of writing it over the clever one.
+5. **Maintainability.** What will the next change cost? Judge the modules with the `codebase-design` skill: is there a lot behind each small interface, or does it only pass calls on? Look for the same knowledge in two places, a helper the project already has, one decision spread over many files, a layer or option nothing needs yet, code outside the Layout, and the project's own rules in its instructions.
+6. **Design.** Does the screen look like its design? The project's instructions say where the designs are, how to photograph a design state and the running screen, and which differences are known.
+   Pick the design states that the ticket's rules describe, open the screen in the same state with the same example data, photograph both and compare them side by side: what is missing or extra, order, alignment, spacing, size, colour, text, and what is cut off. Small differences in fonts, maps and the system's own bars are no findings. Name the states you compared in `Because`. When the project does not say how to photograph its screens, or the tools for it don't work here, the opinion is `not checked` with the reason, in place of a colour.
+
+## 2. Settle the findings
+
+Merge findings that several reviewers share. Then, for each one:
+
+- **It says something goes wrong at run time:** run what `Shown by` gives, or write the test. When it fails as the reviewer said, keep the test and fix the code. When it passes, reject the finding with that output.
+- **It is right:** fix it. A minor one too, unless the fix is larger than the problem.
+- **It is wrong, or would make the code worse:** reject it, with the reason in one sentence. Two reviewers asking for opposite things is settled by the spec first, then by the simpler code.
+- **It is about the contract:** the contract is not yours. An important one stops the ticket as step 1 of [SKILL.md](SKILL.md) says; a minor one goes into the pull request.
+
+Commit the fixes and run the gate.
+
+## 3. Second round
+
+Skip it when the first round changed no code and every opinion was green.
+
+Go back to **every** reviewer, the ones with no findings too, because their opinion was about code that has changed since. Continue the same sub-agent where the harness can; otherwise start a fresh one with the prompt above and its first report. Give each:
+
+```
+The author has answered your findings:
+
+[EACH FINDING OF THIS REVIEWER: fixed in <commit>, or rejected because ...]
+
+The changes since you looked: run `[DIFF COMMAND]`, from the commit you
+reviewed to the latest one. They also hold fixes for other reviewers.
+
+Check that your findings are settled, and look at the new changes from your
+point of view. Report a new finding only when these changes caused it. When
+the author rejected a finding and you still think it is right, say why once.
+
+Report in the same format and end with your opinion on the code as it is now.
+```
+
+Settle this round's findings the same way. No reviewer looks again, so the reviewer's last opinion is adjusted by rule, and only as follows:
+
+- An important finding of the second round that you fixed: **yellow**, "fixed after the last review", pointing at the fix.
+- An important finding of the second round that you rejected, new or repeated: **yellow**, with both views in a sentence each.
+- An important finding still open: **red**.
+- Any later change to the code, such as a fix for CI, that is more than a test's setup: the point of view it touches becomes **yellow**, "changed after the last review", pointing at the commit.
