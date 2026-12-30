@@ -472,7 +472,7 @@ Data, entry points, shared module, decision and guardrails files share the same 
 | `status` | OKF meaning: `stable` once confirmed, `deprecated` when the shared module or decision should no longer exist |
 | `lifecycle` | See below |
 | `generated` | `{ by: to-architecture/<model-id>, at: <ISO 8601> }`, updated on every write |
-| `verified` | A one-element list with the user's confirmation, replaced on every write |
+| `verified` | A one-element list with the user's confirmation, replaced each time the user confirms, never appended. Its `at` is the time it is written, so it is never earlier than `generated`'s. A doc written again before the user confirms keeps its old `verified`, and `check-docs` lists it as awaiting the user's confirmation |
 
 ### `lifecycle`
 

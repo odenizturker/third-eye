@@ -364,6 +364,19 @@ test("a doc with generated but no verified awaits the user's confirmation, witho
   fails({ [MODULE]: replace(/generated: .*\nverified:\n  - .*\n/, "") }, /generated must be[\s\S]*verified must be a list/);
 });
 
+test("a doc written again after the user last confirmed it awaits the user's confirmation again", () => {
+  const later = replace("generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }", "generated: { by: to-spec/model, at: 2026-10-30T22:00:00Z }");
+  const { status, output } = run({ [MODULE]: later });
+  assert.equal(status, 0, output);
+  assert.match(output, /refund-policy\.md: awaiting the user's confirmation \(generated later than verified\)/);
+  assert.match(output, /1 doc awaiting the user's confirmation/);
+
+  // Confirmed at the same time it was written, or later, is confirmed.
+  const same = replace("generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }", "generated: { by: to-spec/model, at: 2026-10-30T21:05:00Z }");
+  assert.doesNotMatch(run({ [MODULE]: same }).output, /awaiting/);
+  assert.doesNotMatch(run({}).output, /awaiting/);
+});
+
 test("pending map", () => {
   fails({ [SPEC]: replace("refund_window: changed", "refund_window: updated") }, /pending\.refund_window must be new, changed or retired/);
   fails({ [SPEC]: replace("refund_window: changed", "no_such_rule: changed") }, /no rule no_such_rule under Rules/);
