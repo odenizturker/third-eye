@@ -86,7 +86,8 @@ The six points of view, each filled in as written:
    differently, where the difference would be a bug: a rule that several entry points apply with no shared module, a
    screen a link or notification opens that no entry points file declares, a payload or parameter two entry points
    must agree on that neither contract states, a flow whose order matters and is not drawn, a screen whose `Calls:`
-   line misses an endpoint it needs, a notification no entry point sends. Also the opposite: a
+   line misses an endpoint it needs, a notification no entry point sends, an outside service a contract or flow calls
+   whose account, or a key it needs, `docs/architecture/outside-setup.md` does not list. Also the opposite: a
    shared module only one entry point calls, or a contract that names an internal service. Compare with the shared
    modules that exist: does the work in scope duplicate one of them?
 4. **Failures.** For each entry point: what happens when an outside service or a shared module fails or does not

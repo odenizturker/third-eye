@@ -27,7 +27,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 
 1. Call the Skill tool with `check-docs` and run its `check` command. Do not cut tickets from docs that do not pass, or that it lists as awaiting the user's confirmation.
 2. Read the in-scope specs and collect the rules that need work: the `pending` map's rules, every rule when a spec has no `pending` map, every rule as retired when the spec is deprecated.
-3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files and `docs/architecture/guardrails.md`.
+3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files, `docs/architecture/guardrails.md` and, when it exists, `docs/architecture/outside-setup.md`. Run its `setup` command to see which accounts still miss a value.
 4. Find the tracker. If the repo has a GitHub remote and `gh` can reach it, tickets are GitHub issues; otherwise they are files under `docs/tickets/`.
 5. List the open tickets that close an in-scope rule, or whose rules are owned by an entry point or shared module that changed, or that build a store that changed. They were cut before that change, so they are out of date.
 6. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
@@ -52,6 +52,7 @@ Break the work into **tracer-bullet** tickets.
 - Each table, each shared module and each piece of infrastructure (the server's start-up, the database connection, the app's shell) is built by exactly one ticket: the first slice that needs it. That ticket builds a table whole, every column its data file lists, never column by column. Every other ticket that needs it is blocked by that one, so two tickets running in parallel never build the same thing.
 - A ticket that closes no rule is allowed only in the cases in FORMAT.md, and a `follow-up` is `implement`'s to open, not yours. Never cut a ticket for a layer.
 - If the guardrails file is `architected`, cut a `gate` ticket. When the gate command does not exist yet, that ticket blocks every other one.
+- Cut one `setup` ticket for each account that misses a value, is needed by an entry point in scope and has no open ticket yet. It blocks each ticket that builds an entry point its `Needed by:` line names, so that no work starts before its keys are there. An account that waits for another is blocked by that one's ticket.
 
 Give each ticket its **blocking edges**: the tickets that must be done before it can start. Add an edge only when the blocker genuinely gates the work; a ticket with no blockers can start immediately.
 
@@ -88,12 +89,12 @@ Run `check-docs`'s `tickets` command on that directory, passing each in-scope sp
 ### 6. Publish
 
 - **Local:** the files in `docs/tickets/` are the tickets. Delete the superseded ones.
-- **GitHub:** create one issue per file in dependency order, blockers first, so each Blocked by line can name real issue numbers. Use the issue body from FORMAT.md and the label `ticket`, creating the label if the repo does not have it. Close the superseded issues with a comment naming the issue that replaces them. Delete the draft directory.
+- **GitHub:** create one issue per file in dependency order, blockers first, so each Blocked by line can name real issue numbers. Use the issue body from FORMAT.md and the label `ticket`, and for a setup ticket also `setup`, creating a label the repo does not have. Close the superseded issues with a comment naming the issue that replaces them. Delete the draft directory.
 
 ### 7. Set state
 
 - Set `lifecycle: ticketed` on every in-scope spec, leaving its `pending` map in place.
-- Set `lifecycle: ticketed` on a shared module, decision or guardrails file only when every gap between it and the code now has a ticket, or the code already matches it. A doc whose remaining gap belongs to specs outside the scope stays `architected`: its lifecycle says what is still not ticketed.
+- Set `lifecycle: ticketed` on a shared module, decision, guardrails or outside setup file only when every gap between it and the code now has a ticket, or the code already matches it. A doc whose remaining gap belongs to specs outside the scope stays `architected`: its lifecycle says what is still not ticketed.
 - Set `lifecycle: ticketed` on a data or entry points file only when, after this step, no spec is still `architected`. Which column or entry point a spec needs cannot be told reliably, so these files wait for every spec.
 
 Run `check-docs`'s `check` command once more. It must print `OK`.
@@ -102,7 +103,7 @@ Change nothing else in a spec or an architecture doc, and do not touch code.
 
 ### 8. Report
 
-List the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is running `implement` on a ticket that nothing blocks, starting with the `gate` ticket when there is one.
+List the setup tickets first: the user does these, best all in one sitting, and what they block waits until then. Then the tickets published, the ones that can start immediately, the tickets closed as superseded, the docs set to `ticketed` without a ticket, and the docs left `architected` because part of their gap belongs to specs outside the scope. The next step is running `implement` on a ticket that nothing blocks, starting with the `gate` ticket when there is one.
 
 ## Rules of thumb
 
