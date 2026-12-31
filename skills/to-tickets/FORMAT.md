@@ -52,7 +52,8 @@ The same for every ticket, so it is written here once and never on a ticket:
   it. Only outside services are faked.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
 - For a ticket that closes no rule, the code matches its subject doc. For a follow-up, what its Why asks for is there.
-- For a setup ticket, only this: `check-docs`'s `setup` command calls its account set up.
+- For a setup ticket, only this: `check-docs`'s `setup` command calls its account set up. The user puts the values into the provider,
+  with `fnox set <NAME>` or on the provider's own site, and closes the ticket.
 - The gate command exits 0.
 
 ## Tickets that close no rule

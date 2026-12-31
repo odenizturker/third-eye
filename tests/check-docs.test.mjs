@@ -543,14 +543,19 @@ const SETUP_INDEX = {
     `${content}\n# Outside setup\n\n* [Outside setup](outside-setup.md) - The accounts at outside services the code needs, and where their keys are kept.\n`,
 };
 const setupExample = block("to-architecture/FORMAT.md", "```markdown", "## Outside setup file");
-const withSetup = (edit = (content) => content) => ({ ...SETUP_INDEX, [SETUP]: edit(setupExample) });
+const fnoxExample = block("to-architecture/FORMAT.md", "```toml", "## Outside setup file");
+const withSetup = (edit = (content) => content) => ({ ...SETUP_INDEX, "fnox.toml": fnoxExample, [SETUP]: edit(setupExample) });
 
 test("outside setup file", () => {
   const { status, output } = run(withSetup());
   assert.equal(status, 0, output);
-  fails({ [SETUP]: setupExample }, /does not list outside-setup\.md under "# Outside setup"/);
+  fails({ [SETUP]: setupExample, "fnox.toml": fnoxExample }, /does not list outside-setup\.md under "# Outside setup"/);
   fails(withSetup(replace("type: Setup", "type: Decision")), /type must be Setup/);
-  fails(withSetup(replace("`~/.config/shop/env`", "`.env`")), /Values: the first line must be the path/);
+  fails(withSetup(replace(/# Secrets\n[\s\S]*(?=# Accounts)/, "")), /missing section "# Secrets"/);
+  fails({ ...withSetup(), "fnox.toml": null }, /fnox\.toml: is missing/);
+  fails({ ...withSetup(), "fnox.toml": replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) }, /fnox\.toml: does not name PAYMENT_API_KEY, a variable of Payment provider/);
+  const table = replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) + '\n[secrets.PAYMENT_API_KEY]\nprovider = "vault"\n';
+  assert.equal(run({ ...withSetup(), "fnox.toml": table }).status, 0);
   fails(withSetup(replace("`PAYMENT_API_KEY`", "the API key")), /Payment provider: "the API key" must be the name of an environment variable/);
   fails(withSetup(replace(/\|.*\n/g, "")), /Payment provider: has no table of variables/);
   fails(withSetup(replace(/Needed by:.*\n/, "")), /Payment provider: has no "Needed by:" line/);
@@ -561,34 +566,20 @@ test("outside setup file", () => {
 
 test("setup says what is missing and never prints a value", () => {
   assert.match(run({}, ["setup"]).output, /no account is needed/);
+  const setup = (args = [], env = {}) => run(withSetup(), ["setup", ...args], { PAYMENT_API_KEY: "", PAYMENT_WEBHOOK_SECRET: "", ...env });
 
-  const values = mkdtempSync(join(tmpdir(), "check-docs-values-"));
-  try {
-    const file = join(values, "env");
-    const docs = withSetup(replace("~/.config/shop/env", file));
-    const setup = (args = [], env = {}) => run(docs, ["setup", ...args], { PAYMENT_API_KEY: "", PAYMENT_WEBHOOK_SECRET: "", ...env });
+  const some = setup([], { PAYMENT_API_KEY: "sk_1" });
+  assert.equal(some.status, 1);
+  assert.match(some.output, /Payment provider: missing PAYMENT_WEBHOOK_SECRET\n/);
+  assert.doesNotMatch(some.output, /sk_1/);
 
-    const none = setup();
-    assert.equal(none.status, 1);
-    assert.match(none.output, /Payment provider: missing PAYMENT_API_KEY, PAYMENT_WEBHOOK_SECRET/);
+  const all = setup(["Payment provider"], { PAYMENT_API_KEY: "sk_1", PAYMENT_WEBHOOK_SECRET: "wh_1" });
+  assert.equal(all.status, 0, all.output);
+  assert.match(all.output, /Payment provider: set up/);
+  assert.doesNotMatch(all.output, /sk_1|wh_1/);
 
-    const all = setup(["Payment provider"], { PAYMENT_API_KEY: "sk_1", PAYMENT_WEBHOOK_SECRET: "wh_1" });
-    assert.equal(all.status, 0, all.output);
-    assert.match(all.output, /Payment provider: set up/);
-    assert.doesNotMatch(all.output, /sk_1|wh_1/);
-
-    // The values file fills in what the environment does not hold.
-    writeFileSync(file, 'PAYMENT_API_KEY="sk_2"\nPAYMENT_WEBHOOK_SECRET=\n');
-    const some = run(docs, ["setup"]);
-    assert.equal(some.status, 1);
-    assert.match(some.output, /Payment provider: missing PAYMENT_WEBHOOK_SECRET\n/);
-    assert.doesNotMatch(some.output, /sk_2/);
-
-    assert.equal(setup(["Nobody"]).status, 2);
-  } finally {
-    rmSync(values, { recursive: true, force: true });
-  }
-  fails(withSetup(replace("`~/.config/shop/env`", "`.env`")), /Values: the first line must be the path/, ["setup"]);
+  assert.equal(setup(["Nobody"]).status, 2);
+  fails(withSetup(replace("`PAYMENT_API_KEY`", "the API key")), /must be the name of an environment variable/, ["setup"]);
 });
 
 test("rule ownership", () => {

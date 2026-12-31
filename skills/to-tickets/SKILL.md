@@ -27,7 +27,7 @@ Read [FORMAT.md](FORMAT.md) before drafting.
 
 1. Call the Skill tool with `check-docs` and run its `check` command. Do not cut tickets from docs that do not pass, or that it lists as awaiting the user's confirmation.
 2. Read the in-scope specs and collect the rules that need work: the `pending` map's rules, every rule when a spec has no `pending` map, every rule as retired when the spec is deprecated.
-3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files, `docs/architecture/guardrails.md` and, when it exists, `docs/architecture/outside-setup.md`. Run its `setup` command to see which accounts still miss a value.
+3. Run `check-docs`'s `coverage` command for the touched domains, then read the entry points files and shared modules that own those rules, the data files of their domains, the decision files, `docs/architecture/guardrails.md` and, when it exists, `docs/architecture/outside-setup.md`. Run its `setup` command, under fnox as its SKILL.md shows, to see which accounts still miss a value.
 4. Find the tracker. If the repo has a GitHub remote and `gh` can reach it, tickets are GitHub issues; otherwise they are files under `docs/tickets/`.
 5. List the open tickets that close an in-scope rule, or whose rules are owned by an entry point or shared module that changed, or that build a store that changed. They were cut before that change, so they are out of date.
 6. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:

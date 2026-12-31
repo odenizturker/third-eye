@@ -477,11 +477,10 @@ verified:
   - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
-# Values
+# Secrets
 
-`~/.config/shop/env`
-
-One `NAME=value` per line, for development and test accounts only. The live keys are kept at the host.
+Kept in Bitwarden Secrets Manager, in the project `shop`, for development and test accounts only. A machine reads them
+with an access token of its own in `BWS_ACCESS_TOKEN`. The live keys are kept at the host.
 
 # Accounts
 
@@ -502,10 +501,31 @@ Needed by: `POST /orders/{orderId}/refunds`
 
 Both sections appear, in this order.
 
-- **Values:** the first line is the path of the file that holds the values, alone on the line and in backticks, starting with `~/` or `/`. It is outside the repository, so that no key is ever committed and every worktree finds it. A variable set in the environment wins over the file.
+- **Secrets:** where the values are kept, in a sentence or two: the provider the user chose, the place in it, and what a machine needs to read them, by name and never by value.
 - **Accounts:** one `##` heading per account, named after what it is for or who runs it. Below it: what the user does there, one bullet each, in enough detail to do it in one sitting (what to turn on, which address to give); a table of the environment variables it fills, each a name in capitals and in backticks, and what it holds; and `Needed by:` with the entry points whose code calls the service or checks its keys, in backticks. A variable belongs to one account. An account needed before another can be opened (a domain before a verified return address) is listed first.
 
-Only what the code cannot be tried without belongs here. What only a launch waits for (a lawyer's text, the live host) is not listed: it would hold up code that a marked placeholder lets anyone build and try. Values never go in, nor how the code reads them.
+Only what the code cannot be tried without belongs here. What only a launch waits for (a lawyer's text, the live host) is not listed: it would hold up code that a marked placeholder lets anyone build and try. A value never goes in.
+
+### `fnox.toml`
+
+[fnox](https://fnox.jdx.dev) reads every value, so that no project invents its own way: programs get their variables with `fnox exec -- <command>`. Which provider holds the values is the user's choice, project by project: any provider fnox has, among them Bitwarden, 1Password, a cloud's secret manager and Infisical. `to-architecture` writes `fnox.toml` at the project root together with the outside setup file, the one tool configuration it writes. It is committed, and holds the name of every variable of the file and where its value is, never a secret value:
+
+```toml
+redact_exec = true
+
+[providers.vault]
+type = "bitwarden-sm"
+project_id = "00000000-0000-0000-0000-000000000000"
+
+[secrets]
+PAYMENT_API_KEY = { provider = "vault", value = "PAYMENT_API_KEY" }
+PAYMENT_WEBHOOK_SECRET = { provider = "vault", value = "PAYMENT_WEBHOOK_SECRET" }
+```
+
+- `redact_exec = true` keeps values out of the output an agent reads.
+- A variable that is not secret (a public client id) may have its value as `default`, once it is known.
+- A provider that keeps the encrypted values in `fnox.toml` itself (`age`) puts them in the git history for good. Name that when the user chooses one, and check it against the project's own rule on secrets.
+- The access a machine needs to the provider is given to that machine, outside the repository. The user's computer and whatever runs `implement` unattended get one each when the provider allows it, so that one can be withdrawn alone.
 
 ## Frontmatter
 

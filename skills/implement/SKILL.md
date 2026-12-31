@@ -17,7 +17,7 @@ Turn one **ticket** into one pull request the user can decide on. The spec says 
 
 ### Stopping
 
-You stop in four cases only: a ticket that blocks this one is not done, or its status says it is taken or waiting; an account it needs is not set up; the contract cannot carry a rule (all three in step 1); or the gate cannot run on this machine because a tool is missing that you cannot install. Never make the gate do less instead.
+You stop in four cases only: a ticket that blocks this one is not done, or its status says it is taken or waiting; an account it needs is not set up; the contract cannot carry a rule (all three in step 1); or the gate cannot run on this machine because a tool is missing that you cannot install. A missing `fnox`, or its provider's own tool, counts as an account that is not set up. Never make the gate do less instead.
 
 Write on the ticket what is missing and what you recommend, then notify the user in one line, with the ticket's number and what they have to do: "#41 waits for you: `PAYMENT_WEBHOOK_SECRET` is missing". Use the tool this session has for reaching the user when they are away (in Claude Code, `PushNotification`); with none, the report has to do. Notify only when you stop for something the user has to do: not for a ticket blocked by, or taken by, other work, not for a finished pull request, and not for a follow-up. The first case needs no note on the ticket either.
 
@@ -28,11 +28,11 @@ When the user commented on a pull request this skill opened, go straight to [Ans
 1. Read the ticket and its comments. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress`, `needs-architecture` or `needs-decision`. A `setup` ticket is the user's to do, not yours: stop there too.
 2. Read what the ticket stands for, as "Reading a ticket" in the `to-tickets` skill's [FORMAT.md](../to-tickets/FORMAT.md) lists it: the rules it closes, the contract that owns them, `docs/architecture/contract-conventions.md`, and Gate, Layout, Protected and Banned markers in `docs/architecture/guardrails.md`. Call the Skill tool with `check-docs` for the `coverage` table, and with `codebase-design` for how to shape the code. For a ticket that closes no rule, read its subject doc; for a follow-up, its Why says what to do.
 3. When the ticket shows something to a person and the project has designs, look at the design states its rules describe. The project's own instructions (`CLAUDE.md`, `AGENTS.md`) say where the designs are and which source wins where they differ.
-4. When `docs/architecture/outside-setup.md` exists, find the accounts whose `Needed by:` line names an entry point this ticket builds, and run `check-docs`'s `setup` command with their names. When a value is missing, stop before writing any code: reopen the account's setup ticket, or open it when there is none, add it to this ticket's Blocked by, and name the missing variables on it.
+4. When `docs/architecture/outside-setup.md` exists, find the accounts whose `Needed by:` line names an entry point this ticket builds, and run `check-docs`'s `setup` command with their names, under fnox as its SKILL.md shows. When a value is missing, stop before writing any code: reopen the account's setup ticket, or open it when there is none, add it to this ticket's Blocked by, and name the missing variables on it.
 5. Work on a branch of its own, cut from the latest main branch, named `ticket/<number>-<slug>`. When the session already runs in a fresh worktree, use that one.
 6. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
 
-**The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason and the change you recommend (a comment on the issue, `reason` in a local file), and notify the user. Two changes are yours to make, in the same pull request: a column only the domain's own code reads, added to the data file, and an account the design missed, added to the outside setup file.
+**The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason and the change you recommend (a comment on the issue, `reason` in a local file), and notify the user. Two changes are yours to make, in the same pull request: a column only the domain's own code reads, added to the data file, and an account the design missed, added to the outside setup file and `fnox.toml`.
 
 ## 2. Build it test-first
 
@@ -40,7 +40,7 @@ Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one examp
 
 - **Needed, but built by a later ticket** (a screen a button opens, a function another domain will fill): create it empty, a blank screen or a function that does nothing. When its contract returns something, return the most harmless answer the contract allows: `{ isMarketingAllowed: false }`, not `true`. List it in the pull request.
 - **An example of this ticket needs it to pass** (a date's month name comes from a translation module a later ticket closes the rules of): build the part the example needs, for real, by its contract, and list it in the pull request.
-- **Needed, but an account the design missed:** add it to `docs/architecture/outside-setup.md` as its section in the `to-architecture` skill's [FORMAT.md](../to-architecture/FORMAT.md) describes, open its setup ticket, build everything around it with the service faked at its edge, and list it in the pull request as manual work.
+- **Needed, but an account the design missed:** add it to `docs/architecture/outside-setup.md` as its section in the `to-architecture` skill's [FORMAT.md](../to-architecture/FORMAT.md) describes, its variables to `fnox.toml`, open its setup ticket, build everything around it with the service faked at its edge, and list it in the pull request as manual work.
 - **Needed, but only for the launch** (a legal text, a DNS record): put a marked placeholder in its place and list it in the pull request as manual work. When the project keeps a list of what a launch waits for, add it there too.
 - Everything else the ticket does not close stays out: another ticket has it, or a follow-up gets it.
 
@@ -48,7 +48,7 @@ A `gate` ticket has no examples. It builds what the guardrails file describes: t
 
 Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
 
-When the ticket's accounts are set up, also try the real service once by hand, with the test account's values and never in the gate, as far as it goes without a person at a screen. Read the values into the program from the values file; never print one, and never write one into the repository, a ticket, a pull request or a prompt. Say in the pull request what was tried and what was not.
+When the ticket's accounts are set up, also try the real service once by hand, with the test account's values and never in the gate, as far as it goes without a person at a screen. Start the program with `fnox exec -- <command>`, which gives it the values and hides them in its output. Never read a value yourself (`fnox get`, `fnox export`, printing the environment), and never write one into the repository, a ticket, a pull request or a prompt. Say in the pull request what was tried and what was not.
 
 ### Follow-up tickets
 

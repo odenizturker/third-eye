@@ -5,9 +5,7 @@
 // No dependencies: Node's standard library only.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { parseEnv } from "node:util";
 
 const USAGE = `Usage:
   check-docs.mjs check [--root <dir>] [--in-scope <spec-file>]...
@@ -25,8 +23,9 @@ const USAGE = `Usage:
              a doc awaiting the user's confirmation included.
   order      Print the specs in build order, from their needs, the specs to architect
              and the specs ready to ticket. Exits 1 if the needs are broken or form a cycle.
-  setup      Say which variables of the outside setup file have no value here, for the
-             given accounts or all of them. Never prints a value. Exits 1 if any is missing.
+  setup      Say which variables of the outside setup file have no value in the environment,
+             for the given accounts or all of them. Never prints a value. Exits 1 if any is
+             missing. Run it under fnox: fnox exec --if-missing warn -- node check-docs.mjs setup
 
   --root      Project root holding docs/. Default: the current directory.
   --in-scope  With check: a spec being architected right now. Its rules must all
@@ -38,7 +37,7 @@ const SPEC_SECTIONS = ["Purpose", "Actors", "User stories", "Rules", "Out of sco
 const DATA_SECTIONS = ["Stores", "Facts"];
 const MODULE_SECTIONS = ["Purpose", "Interface", "Rules owned"];
 const GUARDRAILS_SECTIONS = ["Gate", "Layout", "Protected", "Banned markers", "Review only"];
-const SETUP_SECTIONS = ["Values", "Accounts"];
+const SETUP_SECTIONS = ["Secrets", "Accounts"];
 const DATA_FILE = "data.md";
 const ENTRY_POINTS_FILE = "entry-points.md";
 const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "deprecated"];
@@ -680,14 +679,9 @@ function readGuardrails(file) {
 
 // The accounts at outside services, each with the variables that hold its keys.
 function readSetup(file) {
-  const doc = { ...readDoc(file), accounts: [], links: [], valuesFile: null };
+  const doc = { ...readDoc(file), accounts: [], links: [] };
   checkCommonFrontmatter(doc, { types: ["Setup"], lifecycles: ARCH_LIFECYCLES });
   checkSections(doc, SETUP_SECTIONS);
-
-  const values = (section(doc, "Values")?.lines ?? []).find((line) => line.trim());
-  const path = /^`((?:~\/|\/)[^`]+)`$/.exec(values?.trim() ?? "");
-  if (path) doc.valuesFile = path[1].replace(/^~/, homedir());
-  else if (values) problem(file, "Values: the first line must be the path of the file that holds the values, alone on the line and in backticks, starting with ~/ or /: it is kept outside the repository");
 
   let account = null;
   for (const line of section(doc, "Accounts")?.lines ?? []) {
@@ -716,12 +710,18 @@ function readSetup(file) {
   for (const name of new Set(names)) {
     if (names.filter((candidate) => candidate === name).length > 1) problem(file, `account ${name} appears more than once`);
   }
+  // fnox.toml says where each value is read from, so a variable it lacks never reaches a program.
+  const fnoxFile = join(root, "fnox.toml");
+  const fnox = existsSync(fnoxFile) ? readFileSync(fnoxFile, "utf8") : null;
+  if (fnox === null) problem(fnoxFile, "is missing: it says where the variables of docs/architecture/outside-setup.md are read from");
+  const inFnox = (variable) => new RegExp(`^\\s*(?:${variable}\\s*=|\\[secrets\\.${variable}\\])`, "m").test(fnox);
   const holders = new Map();
   for (const { name, variables, neededBy } of doc.accounts) {
     if (variables.length === 0) problem(file, `${name}: has no table of variables, so nothing can tell whether it is set up`);
     if (neededBy.length === 0) problem(file, `${name}: has no "Needed by:" line naming an entry point in backticks`);
     for (const entryPoint of neededBy) doc.links.push({ label: `${name}: Needed by`, name: entryPoint });
     for (const variable of variables) {
+      if (fnox !== null && !inFnox(variable)) problem(fnoxFile, `does not name ${variable}, a variable of ${name} in docs/architecture/outside-setup.md`);
       if (holders.has(variable)) problem(file, `${name}: ${variable} is already a variable of ${holders.get(variable)}`);
       else holders.set(variable, name);
     }
@@ -1212,7 +1212,7 @@ function printCoverage(specs, owners, domains) {
 
 // ---------------------------------------------------------------- outside setup
 
-// Says which variables have a value, in the environment or in the values file. Names only, never a value.
+// Says which variables have a value in the environment, which fnox fills. Names only, never a value.
 function printSetup(setup, wanted) {
   if (!setup) {
     if (wanted.length) usageError("there is no docs/architecture/outside-setup.md, so it has no accounts");
@@ -1229,11 +1229,9 @@ function printSetup(setup, wanted) {
   for (const name of wanted) {
     if (!setup.accounts.some((account) => account.name === name)) usageError(`${name} is not an account of docs/architecture/outside-setup.md`);
   }
-  const fromFile = existsSync(setup.valuesFile) ? parseEnv(readFileSync(setup.valuesFile, "utf8")) : {};
-  const hasValue = (variable) => Boolean((process.env[variable] || fromFile[variable] || "").trim());
   for (const { name, variables } of setup.accounts) {
     if (wanted.length && !wanted.includes(name)) continue;
-    const missing = variables.filter((variable) => !hasValue(variable));
+    const missing = variables.filter((variable) => !process.env[variable]?.trim());
     console.log(missing.length ? `${name}: missing ${missing.join(", ")}` : `${name}: set up`);
     if (missing.length) process.exitCode = 1;
   }
