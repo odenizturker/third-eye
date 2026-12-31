@@ -714,7 +714,8 @@ function readSetup(file) {
   const fnoxFile = join(root, "fnox.toml");
   const fnox = existsSync(fnoxFile) ? readFileSync(fnoxFile, "utf8") : null;
   if (fnox === null) problem(fnoxFile, "is missing: it says where the variables of docs/architecture/outside-setup.md are read from");
-  const inFnox = (variable) => new RegExp(`^\\s*(?:${variable}\\s*=|\\[secrets\\.${variable}\\])`, "m").test(fnox);
+  const fnoxFiles = fnox === null ? [] : [fnox, ...readFnoxImports(fnoxFile, fnox)];
+  const inFnox = (variable) => fnoxFiles.some((content) => new RegExp(`^\\s*(?:${variable}\\s*=|\\[secrets\\.${variable}\\])`, "m").test(content));
   const holders = new Map();
   for (const { name, variables, neededBy } of doc.accounts) {
     if (variables.length === 0) problem(file, `${name}: has no table of variables, so nothing can tell whether it is set up`);
@@ -727,6 +728,17 @@ function readSetup(file) {
     }
   }
   return doc;
+}
+
+function readFnoxImports(fnoxFile, fnox) {
+  const imports = /^\s*import\s*=\s*\[([^\]]*)\]/m.exec(fnox)?.[1] ?? "";
+  return [...imports.matchAll(/["']([^"']+)["']/g)].flatMap(([, path]) => {
+    const file = join(dirname(fnoxFile), path);
+    if (!existsSync(file)) problem(fnoxFile, `imports ${path}, which does not exist`);
+    else if (/^\.?fnox\.[^.]+\.toml$/.test(basename(file))) problem(fnoxFile, `imports ${path}, which fnox takes for the file of a profile and skips: name it with a dash, as in fnox-public.toml`);
+    else return [readFileSync(file, "utf8")];
+    return [];
+  });
 }
 
 // The naming rule of the codebase-design skill asks for a verb and its object.

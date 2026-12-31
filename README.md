@@ -98,7 +98,8 @@ instead for a fixed snapshot.
 
 A project whose code needs keys of outside services reads them with [fnox](https://fnox.jdx.dev), from the provider you
 choose for that project. Install `fnox`, and the provider's own command-line tool when it needs one, on every machine
-that runs `implement`. The repository holds only the names, in `fnox.toml`.
+that runs `implement`. The repository holds the names of the secrets, in
+`fnox.toml`, and the values that are no secret, in `fnox-public.toml`.
 
 ## Discussion sessions
 

@@ -480,7 +480,8 @@ verified:
 # Secrets
 
 Kept in Bitwarden Secrets Manager, in the project `shop`, for development and test accounts only. A machine reads them
-with an access token of its own in `BWS_ACCESS_TOKEN`. The live keys are kept at the host.
+with an access token of its own in `BWS_ACCESS_TOKEN`. The live keys are kept at the host. Values that are no secret are
+in `fnox-public.toml`.
 
 # Accounts
 
@@ -491,6 +492,7 @@ with an access token of its own in `BWS_ACCESS_TOKEN`. The live keys are kept at
 
 | Variable | What it holds |
 | --- | --- |
+| `PAYMENT_ACCOUNT_ID` | the test account's id, which is public |
 | `PAYMENT_API_KEY` | the test account's secret key |
 | `PAYMENT_WEBHOOK_SECRET` | the secret the webhook is signed with |
 
@@ -501,16 +503,20 @@ Needed by: `POST /orders/{orderId}/refunds`
 
 Both sections appear, in this order.
 
-- **Secrets:** where the values are kept, in a sentence or two: the provider the user chose, the place in it, and what a machine needs to read them, by name and never by value.
+- **Secrets:** where the values are kept, in a few sentences: the provider the user chose, the place in it, and what a machine needs to read them, by name and never by value.
 - **Accounts:** one `##` heading per account, named after what it is for or who runs it. Below it: what the user does there, one bullet each, in enough detail to do it in one sitting (what to turn on, which address to give); a table of the environment variables it fills, each a name in capitals and in backticks, and what it holds; and `Needed by:` with the entry points whose code calls the service or checks its keys, in backticks. A variable belongs to one account. An account needed before another can be opened (a domain before a verified return address) is listed first.
 
 Only what the code cannot be tried without belongs here. What only a launch waits for (a lawyer's text, the live host) is not listed: it would hold up code that a marked placeholder lets anyone build and try. A value never goes in.
 
-### `fnox.toml`
+### `fnox.toml` and `fnox-public.toml`
 
-[fnox](https://fnox.jdx.dev) reads every value, so that no project invents its own way: programs get their variables with `fnox exec -- <command>`. Which provider holds the values is the user's choice, project by project: any provider fnox has, among them Bitwarden, 1Password, a cloud's secret manager and Infisical. `to-architecture` writes `fnox.toml` at the project root together with the outside setup file, the one tool configuration it writes. It is committed, and holds the name of every variable of the file and where its value is, never a secret value:
+The provider holds secrets only. A value that anyone may see, such as a client id, an address or a bucket's name, is in the repository.
+
+[fnox](https://fnox.jdx.dev) reads every value, so that no project invents its own way: programs get their variables with `fnox exec -- <command>`. Which provider holds the values is the user's choice, project by project: any provider fnox has, among them Bitwarden, 1Password, a cloud's secret manager and Infisical. `to-architecture` writes both files at the project root together with the outside setup file, the one tool configuration it writes. They are committed, and between them name every variable of the file. `fnox.toml` names the secrets and where each one is, never its value:
 
 ```toml
+import = ["./fnox-public.toml"]
+default_provider = "vault"
 redact_exec = true
 
 [providers.vault]
@@ -518,12 +524,22 @@ type = "bitwarden-sm"
 project_id = "00000000-0000-0000-0000-000000000000"
 
 [secrets]
-PAYMENT_API_KEY = { provider = "vault", value = "PAYMENT_API_KEY" }
-PAYMENT_WEBHOOK_SECRET = { provider = "vault", value = "PAYMENT_WEBHOOK_SECRET" }
+PAYMENT_API_KEY = { value = "PAYMENT_API_KEY" }
+PAYMENT_WEBHOOK_SECRET = { value = "PAYMENT_WEBHOOK_SECRET" }
+```
+
+`fnox-public.toml` holds the values that are no secret. A value that is not known yet has no `default`, so `check-docs`'s `setup` command reports it as missing:
+
+```toml
+[secrets]
+SITE_ADDRESS = { default = "http://localhost:8080", sensitive = false }
+PAYMENT_ACCOUNT_ID = { sensitive = false }
 ```
 
 - `redact_exec = true` keeps values out of the output an agent reads.
-- A variable that is not secret (a public client id) may have its value as `default`, once it is known.
+- `sensitive = false` leaves a public value readable in that output.
+- When you cannot tell whether a value is a secret, it is one. Half of a pair of keys goes with the other half.
+- The dash in `fnox-public.toml` matters: fnox takes `fnox.<name>.toml` for the file of a profile and skips the import.
 - A provider that keeps the encrypted values in `fnox.toml` itself (`age`) puts them in the git history for good. Name that when the user chooses one, and check it against the project's own rule on secrets.
 - The access a machine needs to the provider is given to that machine, outside the repository. The user's computer and whatever runs `implement` unattended get one each when the provider allows it, so that one can be withdrawn alone.
 
