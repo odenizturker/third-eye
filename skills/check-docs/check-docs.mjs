@@ -12,6 +12,7 @@ const USAGE = `Usage:
   check-docs.mjs coverage [--root <dir>] [<domain>...]
   check-docs.mjs tickets <dir> [--root <dir>] [--in-scope <spec-file>]...
   check-docs.mjs order [--root <dir>]
+  check-docs.mjs setup [--root <dir>] [<account>...]
 
   check      Report every broken format rule. Exits 1 if there is any. A doc with
              generated but no verified, or generated later than verified, is listed
@@ -22,6 +23,9 @@ const USAGE = `Usage:
              a doc awaiting the user's confirmation included.
   order      Print the specs in build order, from their needs, the specs to architect
              and the specs ready to ticket. Exits 1 if the needs are broken or form a cycle.
+  setup      Say which variables of the outside setup file have no value in the environment,
+             for the given accounts or all of them. Never prints a value. Exits 1 if any is
+             missing. Run it under fnox: fnox exec --if-missing warn -- node check-docs.mjs setup
 
   --root      Project root holding docs/. Default: the current directory.
   --in-scope  With check: a spec being architected right now. Its rules must all
@@ -33,6 +37,7 @@ const SPEC_SECTIONS = ["Purpose", "Actors", "User stories", "Rules", "Out of sco
 const DATA_SECTIONS = ["Stores", "Facts"];
 const MODULE_SECTIONS = ["Purpose", "Interface", "Rules owned"];
 const GUARDRAILS_SECTIONS = ["Gate", "Layout", "Protected", "Banned markers", "Review only"];
+const SETUP_SECTIONS = ["Secrets", "Accounts"];
 const DATA_FILE = "data.md";
 const ENTRY_POINTS_FILE = "entry-points.md";
 const SPEC_LIFECYCLES = ["draft", "architected", "ticketed", "implemented", "deprecated"];
@@ -40,7 +45,7 @@ const ARCH_LIFECYCLES = ["architected", "ticketed", "implemented"];
 const STATUSES = ["stable", "deprecated"];
 const PENDING_VALUES = ["new", "changed", "retired"];
 const TICKET_STATUSES = ["open", "in-progress", "needs-architecture", "needs-decision"];
-const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal", "follow-up"];
+const TICKET_KINDS = ["gate", "prefactor", "architecture", "removal", "follow-up", "setup"];
 const TICKET_FILE = /^\d{2,}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
 const RULE_NAME = /^[a-z][a-z0-9_]*$/;
 const RULE_REF = /^([a-z0-9][a-z0-9-]*)\.([a-z][a-z0-9_]*)$/;
@@ -49,8 +54,8 @@ const SPEC_REF = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/;
 // ---------------------------------------------------------------- arguments
 
 function parseArgs(argv) {
-  const args = { command: argv[0], root: process.cwd(), inScope: [], domains: [], ticketsDir: null };
-  if (!["check", "coverage", "tickets", "order"].includes(args.command)) usageError();
+  const args = { command: argv[0], root: process.cwd(), inScope: [], domains: [], accounts: [], ticketsDir: null };
+  if (!["check", "coverage", "tickets", "order", "setup"].includes(args.command)) usageError();
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--root" || arg === "--in-scope") {
@@ -62,6 +67,8 @@ function parseArgs(argv) {
       usageError(`unknown option ${arg}`);
     } else if (args.command === "coverage") {
       args.domains.push(arg);
+    } else if (args.command === "setup") {
+      args.accounts.push(arg);
     } else if (args.command === "tickets" && args.ticketsDir === null) {
       args.ticketsDir = arg;
     } else {
@@ -670,6 +677,58 @@ function readGuardrails(file) {
   return doc;
 }
 
+// The accounts at outside services, each with the variables that hold its keys.
+function readSetup(file) {
+  const doc = { ...readDoc(file), accounts: [], links: [] };
+  checkCommonFrontmatter(doc, { types: ["Setup"], lifecycles: ARCH_LIFECYCLES });
+  checkSections(doc, SETUP_SECTIONS);
+
+  let account = null;
+  for (const line of section(doc, "Accounts")?.lines ?? []) {
+    const heading = atxHeading(line, 2);
+    if (heading !== null) {
+      account = { name: heading, variables: [], neededBy: [] };
+      doc.accounts.push(account);
+      continue;
+    }
+    if (!account) continue;
+    const needed = /^Needed by:(.*)$/.exec(line.trim());
+    if (needed) {
+      for (const match of needed[1].matchAll(/`([^`]+)`/g)) account.neededBy.push(match[1].trim());
+    } else if (line.trim().startsWith("|")) {
+      const cell = tableCells(line)[0];
+      if (cell === "Variable" || isSeparatorCell(cell)) continue;
+      const variable = /^`([A-Z][A-Z0-9_]*)`$/.exec(cell);
+      if (variable) account.variables.push(variable[1]);
+      else problem(file, `${account.name}: "${cell}" must be the name of an environment variable, in capitals and in backticks`);
+    }
+  }
+  if (section(doc, "Accounts") && doc.accounts.length === 0) {
+    problem(file, 'Accounts has no "##" heading: a project that needs no account has no outside setup file');
+  }
+  const names = doc.accounts.map(({ name }) => name);
+  for (const name of new Set(names)) {
+    if (names.filter((candidate) => candidate === name).length > 1) problem(file, `account ${name} appears more than once`);
+  }
+  // fnox.toml says where each value is read from, so a variable it lacks never reaches a program.
+  const fnoxFile = join(root, "fnox.toml");
+  const fnox = existsSync(fnoxFile) ? readFileSync(fnoxFile, "utf8") : null;
+  if (fnox === null) problem(fnoxFile, "is missing: it says where the variables of docs/architecture/outside-setup.md are read from");
+  const inFnox = (variable) => new RegExp(`^\\s*(?:${variable}\\s*=|\\[secrets\\.${variable}\\])`, "m").test(fnox);
+  const holders = new Map();
+  for (const { name, variables, neededBy } of doc.accounts) {
+    if (variables.length === 0) problem(file, `${name}: has no table of variables, so nothing can tell whether it is set up`);
+    if (neededBy.length === 0) problem(file, `${name}: has no "Needed by:" line naming an entry point in backticks`);
+    for (const entryPoint of neededBy) doc.links.push({ label: `${name}: Needed by`, name: entryPoint });
+    for (const variable of variables) {
+      if (fnox !== null && !inFnox(variable)) problem(fnoxFile, `does not name ${variable}, a variable of ${name} in docs/architecture/outside-setup.md`);
+      if (holders.has(variable)) problem(file, `${name}: ${variable} is already a variable of ${holders.get(variable)}`);
+      else holders.set(variable, name);
+    }
+  }
+  return doc;
+}
+
 // The naming rule of the codebase-design skill asks for a verb and its object.
 // A script cannot tell a verb from a noun, but a name of one word is always a
 // bare verb or a bare noun. Only a signature that starts a line and opens with
@@ -1005,14 +1064,17 @@ function readDomainFile(file, domain) {
 function loadArchitecture(archRoot, specDomains, hasSpecs) {
   const domainDocs = [];
   const decisions = [];
-  if (!existsSync(archRoot)) return { domainDocs, owners: [], modules: [], decisions, guardrails: null, domains: [] };
+  if (!existsSync(archRoot)) return { domainDocs, owners: [], modules: [], decisions, guardrails: null, setup: null, domains: [] };
 
   const guardrailsFile = join(archRoot, "guardrails.md");
   const guardrails = existsSync(guardrailsFile) ? readGuardrails(guardrailsFile) : null;
   if (guardrails) checkLinks(guardrails, archRoot);
+  const setupFile = join(archRoot, "outside-setup.md");
+  const setup = existsSync(setupFile) ? readSetup(setupFile) : null;
+  if (setup) checkLinks(setup, archRoot);
 
   for (const file of listMarkdown(archRoot)) {
-    if (file === guardrailsFile) continue;
+    if (file === guardrailsFile || file === setupFile) continue;
     const decision = readDoc(file);
     checkCommonFrontmatter(decision, { types: ["Decision"], lifecycles: ARCH_LIFECYCLES });
     if (!decision.prose.some((line) => line.trim())) problem(file, "has no body: say what was decided and why");
@@ -1037,9 +1099,9 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
     domainDocs.push(...docs);
   }
 
-  // Calls: and Sent by: name entry points of any domain.
+  // Calls:, Sent by: and Needed by: name entry points of any domain.
   const allEntryPoints = new Set(domainDocs.flatMap((doc) => doc.entryPoints ?? []));
-  for (const doc of domainDocs) {
+  for (const doc of setup ? [...domainDocs, setup] : domainDocs) {
     for (const { label, name } of doc.links ?? []) {
       if (!allEntryPoints.has(name)) problem(doc.file, `${label}: names "${name}", which is no "##" heading in any entry points file`);
     }
@@ -1052,11 +1114,12 @@ function loadArchitecture(archRoot, specDomains, hasSpecs) {
   checkRootIndex(archRoot, domains);
   checkIndexLists(join(archRoot, "index.md"), "Decisions", decisions, archRoot);
   if (guardrails) checkIndexLists(join(archRoot, "index.md"), "Guardrails", [guardrails], archRoot);
+  if (setup) checkIndexLists(join(archRoot, "index.md"), "Outside setup", [setup], archRoot);
   const owners = domainDocs.filter((doc) => doc.kind === "EntryPoints" || doc.kind === "Module");
   checkLinkedParts(owners, domainDocs);
   checkPlacesTested(owners);
   const modules = domainDocs.filter((doc) => doc.kind === "Module");
-  return { domainDocs, owners, modules, decisions, guardrails, domains };
+  return { domainDocs, owners, modules, decisions, guardrails, setup, domains };
 }
 
 // ---------------------------------------------------------------- rule ownership
@@ -1147,6 +1210,33 @@ function printCoverage(specs, owners, domains) {
   }
 }
 
+// ---------------------------------------------------------------- outside setup
+
+// Says which variables have a value in the environment, which fnox fills. Names only, never a value.
+function printSetup(setup, wanted) {
+  if (!setup) {
+    if (wanted.length) usageError("there is no docs/architecture/outside-setup.md, so it has no accounts");
+    console.log("check-docs: no docs/architecture/outside-setup.md here, no account is needed");
+    return;
+  }
+  const broken = problems.filter(({ file }) => file === relative(root, setup.file));
+  if (broken.length) {
+    problems.splice(0, problems.length, ...broken);
+    notices.length = 0;
+    reportProblems();
+    return;
+  }
+  for (const name of wanted) {
+    if (!setup.accounts.some((account) => account.name === name)) usageError(`${name} is not an account of docs/architecture/outside-setup.md`);
+  }
+  for (const { name, variables } of setup.accounts) {
+    if (wanted.length && !wanted.includes(name)) continue;
+    const missing = variables.filter((variable) => !process.env[variable]?.trim());
+    console.log(missing.length ? `${name}: missing ${missing.join(", ")}` : `${name}: set up`);
+    if (missing.length) process.exitCode = 1;
+  }
+}
+
 // ---------------------------------------------------------------- tickets
 
 // The rules of a spec that still need work, as rule name -> new, changed or retired.
@@ -1175,7 +1265,7 @@ function readTicket(file) {
     problem(file, `${key} must be a list, as in ${key}: [a, b]`);
     return [];
   };
-  const ticket = { file, id: name.replace(/\.md$/, ""), closes: list("closes"), blockedBy: list("blocked_by"), kind: fm.kind, subject: fm.subject };
+  const ticket = { file, id: name.replace(/\.md$/, ""), closes: list("closes"), blockedBy: list("blocked_by"), kind: fm.kind, subject: fm.subject, account: fm.account };
 
   if (doc.frontmatter === null) problem(file, "has no frontmatter");
   if (!TICKET_FILE.test(name)) problem(file, "must be named <NN>-<slug>.md: a number, then the title in kebab-case");
@@ -1191,6 +1281,11 @@ function readTicket(file) {
   }
   if (fm.why !== undefined && fm.kind !== "follow-up") problem(file, "why belongs only to kind: follow-up");
   if (fm.status === "needs-decision" && fm.kind !== "follow-up") problem(file, "status needs-decision belongs only to kind: follow-up");
+  if (fm.status === "needs-decision" && (typeof fm.recommendation !== "string" || !fm.recommendation.trim())) {
+    problem(file, "status is needs-decision, so recommendation must give the answer you would choose, and why");
+  }
+  if (fm.recommendation !== undefined && fm.kind !== "follow-up") problem(file, "recommendation belongs only to kind: follow-up");
+  if (fm.account !== undefined && fm.kind !== "setup") problem(file, "account belongs only to kind: setup");
   if (doc.prose.some((line) => line.trim()) || doc.sections.length) {
     problem(file, "has a body: a ticket is its frontmatter only. What to build is in the spec, the shape is in the architecture docs");
   }
@@ -1213,8 +1308,10 @@ function checkTickets(dir, specs, architecture, inScope) {
     [...architecture.domainDocs, ...architecture.decisions, ...(architecture.guardrails ? [architecture.guardrails] : [])].map((doc) => [doc.file, doc]),
   );
   const guardrailsFile = architecture.guardrails?.file;
+  const { setup } = architecture;
 
   const closedBy = new Map();
+  const setUpBy = new Map();
   for (const ticket of tickets) {
     const { file, closes, kind, subject } = ticket;
     for (const ref of closes) {
@@ -1236,6 +1333,16 @@ function checkTickets(dir, specs, architecture, inScope) {
     } else if (kind === "follow-up") {
       if (typeof subject !== "string" || !subject || !existsSync(resolve(root, subject))) {
         problem(file, `subject must be a file that exists, as a path from the project root, found "${subject ?? ""}"`);
+      }
+    } else if (kind === "setup") {
+      if (!setup || typeof subject !== "string" || resolve(root, subject) !== setup.file) {
+        problem(file, "a setup ticket's subject is docs/architecture/outside-setup.md");
+      } else if (!setup.accounts.some(({ name }) => name === ticket.account)) {
+        problem(file, `account must be an account of ${subject}, found "${ticket.account ?? ""}"`);
+      } else if (setUpBy.has(ticket.account)) {
+        problem(file, `account ${ticket.account} is already set up by ${setUpBy.get(ticket.account)}`);
+      } else {
+        setUpBy.set(ticket.account, ticket.id);
       }
     } else {
       const doc = typeof subject === "string" ? archDocs.get(resolve(root, subject)) : undefined;
@@ -1328,6 +1435,10 @@ function main() {
   const architecture = loadArchitecture(archRoot, domains, existsSync(specsRoot));
   const { owners, modules, decisions } = architecture;
 
+  if (args.command === "setup") {
+    printSetup(architecture.setup, args.accounts);
+    return;
+  }
   if (args.command === "coverage") {
     printCoverage(specs, owners, args.domains);
     return;

@@ -11,7 +11,7 @@ Closes #41
 
 ## Before you merge
 
-- [ ] Create the refund webhook at the payment provider and put its secret in `PAYMENT_WEBHOOK_SECRET`.
+- [ ] Before the launch: put the lawyer's text in place of the placeholder in `refund-terms.en.json`.
 
 ## What works now
 
@@ -34,7 +34,7 @@ A customer can refund some of the items of a delivered order.
 - Refunds are locked per order, so two requests at once cannot refund the same item.
 ```
 
-- **Before you merge:** manual work outside the code, one checkbox each. It comes first because nothing else in the pull request reminds the user of it.
+- **Before you merge:** manual work outside the code, one checkbox each: a placeholder to fill, a try on a real device, an account the design missed, with its setup ticket. Say when it can wait for the launch. It comes first because nothing else in the pull request reminds the user of it.
 - **What works now:** what a person can do now, then each closed rule with its tests. For a ticket that closes no rule, what the subject doc asked for.
 - **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.
 - **Follow-ups:** each follow-up ticket opened, and each open ticket that got a comment, in one line; the ones that wait for the user's answer first.

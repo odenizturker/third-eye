@@ -238,7 +238,7 @@ const MODULE_ROW = "| `orders.refund_window` | `evaluateRefund` |\n";
 
 // Writes VALID with the given edits applied and runs the script on it.
 // An edit is either new file content or a function from the old content to the new.
-function run(edits = {}, args = ["check"]) {
+function run(edits = {}, args = ["check"], env = {}) {
   const root = mkdtempSync(join(tmpdir(), "check-docs-"));
   try {
     const files = { ...VALID };
@@ -250,7 +250,7 @@ function run(edits = {}, args = ["check"]) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
     }
-    const result = spawnSync(process.execPath, [SCRIPT, ...args, "--root", root], { encoding: "utf8" });
+    const result = spawnSync(process.execPath, [SCRIPT, ...args, "--root", root], { encoding: "utf8", env: { ...process.env, ...env } });
     return { status: result.status, output: result.stdout + result.stderr };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -535,6 +535,51 @@ test("guardrails file", () => {
   fails({ [GUARDRAILS]: replace("- `@ts-ignore`", "- ts-ignore comments") }, /must start with the marker in backticks/);
   fails({ [GUARDRAILS]: replace("# Review only\n\nNone.", "# Review only\n\nNothing yet.") }, /Review only must be a bullet list/);
   fails({ "docs/architecture/index.md": replace(/# Guardrails\n\n.*\n/, "") }, /does not list guardrails\.md under "# Guardrails"/);
+});
+
+const SETUP = "docs/architecture/outside-setup.md";
+const SETUP_INDEX = {
+  "docs/architecture/index.md": (content) =>
+    `${content}\n# Outside setup\n\n* [Outside setup](outside-setup.md) - The accounts at outside services the code needs, and where their keys are kept.\n`,
+};
+const setupExample = block("to-architecture/FORMAT.md", "```markdown", "## Outside setup file");
+const fnoxExample = block("to-architecture/FORMAT.md", "```toml", "## Outside setup file");
+const withSetup = (edit = (content) => content) => ({ ...SETUP_INDEX, "fnox.toml": fnoxExample, [SETUP]: edit(setupExample) });
+
+test("outside setup file", () => {
+  const { status, output } = run(withSetup());
+  assert.equal(status, 0, output);
+  fails({ [SETUP]: setupExample, "fnox.toml": fnoxExample }, /does not list outside-setup\.md under "# Outside setup"/);
+  fails(withSetup(replace("type: Setup", "type: Decision")), /type must be Setup/);
+  fails(withSetup(replace(/# Secrets\n[\s\S]*(?=# Accounts)/, "")), /missing section "# Secrets"/);
+  fails({ ...withSetup(), "fnox.toml": null }, /fnox\.toml: is missing/);
+  fails({ ...withSetup(), "fnox.toml": replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) }, /fnox\.toml: does not name PAYMENT_API_KEY, a variable of Payment provider/);
+  const table = replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) + '\n[secrets.PAYMENT_API_KEY]\nprovider = "vault"\n';
+  assert.equal(run({ ...withSetup(), "fnox.toml": table }).status, 0);
+  fails(withSetup(replace("`PAYMENT_API_KEY`", "the API key")), /Payment provider: "the API key" must be the name of an environment variable/);
+  fails(withSetup(replace(/\|.*\n/g, "")), /Payment provider: has no table of variables/);
+  fails(withSetup(replace(/Needed by:.*\n/, "")), /Payment provider: has no "Needed by:" line/);
+  fails(withSetup(replace(/Needed by:.*\n/, "Needed by: `GET /nowhere`\n")), /Payment provider: Needed by: names "GET \/nowhere"/);
+  fails(withSetup(replace("`PAYMENT_WEBHOOK_SECRET`", "`PAYMENT_API_KEY`")), /PAYMENT_API_KEY is already a variable of Payment provider/);
+  fails(withSetup(replace(/## Payment provider[\s\S]*/, "None.\n")), /Accounts has no "##" heading/);
+});
+
+test("setup says what is missing and never prints a value", () => {
+  assert.match(run({}, ["setup"]).output, /no account is needed/);
+  const setup = (args = [], env = {}) => run(withSetup(), ["setup", ...args], { PAYMENT_API_KEY: "", PAYMENT_WEBHOOK_SECRET: "", ...env });
+
+  const some = setup([], { PAYMENT_API_KEY: "sk_1" });
+  assert.equal(some.status, 1);
+  assert.match(some.output, /Payment provider: missing PAYMENT_WEBHOOK_SECRET\n/);
+  assert.doesNotMatch(some.output, /sk_1/);
+
+  const all = setup(["Payment provider"], { PAYMENT_API_KEY: "sk_1", PAYMENT_WEBHOOK_SECRET: "wh_1" });
+  assert.equal(all.status, 0, all.output);
+  assert.match(all.output, /Payment provider: set up/);
+  assert.doesNotMatch(all.output, /sk_1|wh_1/);
+
+  assert.equal(setup(["Nobody"]).status, 2);
+  fails(withSetup(replace("`PAYMENT_API_KEY`", "the API key")), /must be the name of an environment variable/, ["setup"]);
 });
 
 test("rule ownership", () => {
@@ -1003,8 +1048,24 @@ test("follow-up tickets", () => {
   ticketsFail({ [EXTRA]: followUp(`subject: docs/nowhere.md\n${why}`) }, /subject must be a file that exists/);
   ticketsFail({ [EXTRA]: followUp(why) }, /subject must be a file that exists/);
   ticketsFail({ [EXTRA]: followUp(`subject: ${SPEC}`) }, /is a follow-up, so why must say/);
+  ticketsFail(
+    { [EXTRA]: ticket(`kind: follow-up\nsubject: ${SPEC}\n${why}`).replace("status: open", "status: needs-decision") },
+    /is needs-decision, so recommendation must give the answer/,
+  );
+  ticketsFail({ [GATE]: replace("kind: gate", 'kind: gate\nrecommendation: "30 days."') }, /recommendation belongs only to kind: follow-up/);
   ticketsFail({ [GATE]: replace("kind: gate", `kind: gate\n${why}`) }, /why belongs only to kind: follow-up/);
   ticketsFail({ [GATE]: replace("status: open", "status: needs-decision") }, /needs-decision belongs only to kind: follow-up/);
+});
+
+test("setup tickets", () => {
+  const example = block("to-tickets/FORMAT.md", "```markdown", "A ticket for the user, to set up an account:");
+  const { status, output } = runTickets({ ...withSetup(), [EXTRA]: example });
+  assert.equal(status, 0, output);
+  ticketsFail({ [EXTRA]: example }, /a setup ticket's subject is docs\/architecture\/outside-setup\.md/);
+  ticketsFail({ ...withSetup(), [EXTRA]: replace("outside-setup.md", "guardrails.md")(example) }, /a setup ticket's subject is/);
+  ticketsFail({ ...withSetup(), [EXTRA]: replace("account: Payment provider", "account: Nobody")(example) }, /account must be an account of .*, found "Nobody"/);
+  ticketsFail({ ...withSetup(), [EXTRA]: example, "docs/tickets/04-again.md": example }, /account Payment provider is already set up by 03-something-else/);
+  ticketsFail({ [GATE]: replace("kind: gate", "kind: gate\naccount: Payment provider") }, /account belongs only to kind: setup/);
 });
 
 test("blocking edges", () => {

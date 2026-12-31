@@ -8,6 +8,7 @@ Everything under `docs/architecture/` is an [OKF v0.2](https://github.com/Google
 docs/architecture/
 ├── index.md                          # bundle root index
 ├── guardrails.md                     # the gate, where each domain's code lives, what is protected
+├── outside-setup.md                  # the accounts at outside services, only when the code needs one
 ├── libraries.md                      # decision (system-wide)
 ├── contract-conventions.md           # decision (system-wide)
 ├── persistence.md                    # decision (system-wide)
@@ -31,6 +32,7 @@ internal modules, their interfaces and how they depend on each other) is the imp
 - **Shared module files** sit in the folder of the domain whose concept they decide, named after the module, in
   kebab-case. They may own rules of several domains.
 - **`guardrails.md`** sits at the bundle root. There is exactly one.
+- **`outside-setup.md`** sits at the bundle root, only in a project whose code needs an account at an outside service.
 - **Decision files** sit at the bundle root, named after their subject, in kebab-case. No numbers, no `decisions/`
   folder. `grill-with-docs` also writes decision files here, in the same format with `generated.by` set to
   `grill-with-docs/<model-id>`.
@@ -459,13 +461,79 @@ All five sections appear, in this order.
 
 Rules. No lint rules, no import restrictions, no coding conventions. A rule lives in the configuration of the tool that enforces it, with its reason in the tool's error message, and it is added when a review finding calls for it, never designed in advance. Only a rule that no tool can enforce and only a reviewer checks lands here, under Review only.
 
+## Outside setup file
+
+`docs/architecture/outside-setup.md` lists what only the user can prepare: the accounts at outside services, and the keys the code reads from them. Implementers run without the user, so an account found missing halfway stops the work or leaves it untried. `to-tickets` turns each account into a ticket for the user, and `check-docs`'s `setup` command says what is still missing.
+
+```markdown
+---
+type: Setup
+title: Outside setup
+description: The accounts at outside services the code needs, and where their keys are kept.
+status: stable
+lifecycle: architected
+generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
+verified:
+  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
+---
+
+# Secrets
+
+Kept in Bitwarden Secrets Manager, in the project `shop`, for development and test accounts only. A machine reads them
+with an access token of its own in `BWS_ACCESS_TOKEN`. The live keys are kept at the host.
+
+# Accounts
+
+## Payment provider
+
+- Open a test account and turn on refunds.
+- Add a webhook for refund events, sent to `/api/payments/events` at the site's address.
+
+| Variable | What it holds |
+| --- | --- |
+| `PAYMENT_API_KEY` | the test account's secret key |
+| `PAYMENT_WEBHOOK_SECRET` | the secret the webhook is signed with |
+
+Needed by: `POST /orders/{orderId}/refunds`
+```
+
+### Sections
+
+Both sections appear, in this order.
+
+- **Secrets:** where the values are kept, in a sentence or two: the provider the user chose, the place in it, and what a machine needs to read them, by name and never by value.
+- **Accounts:** one `##` heading per account, named after what it is for or who runs it. Below it: what the user does there, one bullet each, in enough detail to do it in one sitting (what to turn on, which address to give); a table of the environment variables it fills, each a name in capitals and in backticks, and what it holds; and `Needed by:` with the entry points whose code calls the service or checks its keys, in backticks. A variable belongs to one account. An account needed before another can be opened (a domain before a verified return address) is listed first.
+
+Only what the code cannot be tried without belongs here. What only a launch waits for (a lawyer's text, the live host) is not listed: it would hold up code that a marked placeholder lets anyone build and try. A value never goes in.
+
+### `fnox.toml`
+
+[fnox](https://fnox.jdx.dev) reads every value, so that no project invents its own way: programs get their variables with `fnox exec -- <command>`. Which provider holds the values is the user's choice, project by project: any provider fnox has, among them Bitwarden, 1Password, a cloud's secret manager and Infisical. `to-architecture` writes `fnox.toml` at the project root together with the outside setup file, the one tool configuration it writes. It is committed, and holds the name of every variable of the file and where its value is, never a secret value:
+
+```toml
+redact_exec = true
+
+[providers.vault]
+type = "bitwarden-sm"
+project_id = "00000000-0000-0000-0000-000000000000"
+
+[secrets]
+PAYMENT_API_KEY = { provider = "vault", value = "PAYMENT_API_KEY" }
+PAYMENT_WEBHOOK_SECRET = { provider = "vault", value = "PAYMENT_WEBHOOK_SECRET" }
+```
+
+- `redact_exec = true` keeps values out of the output an agent reads.
+- A variable that is not secret (a public client id) may have its value as `default`, once it is known.
+- A provider that keeps the encrypted values in `fnox.toml` itself (`age`) puts them in the git history for good. Name that when the user chooses one, and check it against the project's own rule on secrets.
+- The access a machine needs to the provider is given to that machine, outside the repository. The user's computer and whatever runs `implement` unattended get one each when the provider allows it, so that one can be withdrawn alone.
+
 ## Frontmatter
 
-Data, entry points, shared module, decision and guardrails files share the same keys.
+Data, entry points, shared module, decision, guardrails and outside setup files share the same keys.
 
 | Key | Value |
 | --- | --- |
-| `type` | `Data`, `EntryPoints`, `Module`, `Decision` or `Guardrails` |
+| `type` | `Data`, `EntryPoints`, `Module`, `Decision`, `Guardrails` or `Setup` |
 | `title` | Human-readable name |
 | `description` | One sentence, repeated in the index |
 | `tags` | Optional |
@@ -484,9 +552,10 @@ The same values as specs, so `to-tickets` can treat both the same way:
 | `ticketed` | Every gap between the doc and the code has a ticket | `to-tickets` |
 | `implemented` | The code matches the doc at contract level | the step that verifies the implementation |
 
-- Any edit to an architecture file sets `lifecycle: architected`, whatever it was before. There are two exceptions, because the design did not change:
+- Any edit to an architecture file sets `lifecycle: architected`, whatever it was before. There are three exceptions, because the design did not change:
   - `to-spec` renaming a rule's reference in a Rules owned table after an approved rename;
-  - a ticket's pull request adding to a data file a column that only the domain's own code reads (a creation time, an outside service's id for a row). The code already matches it.
+  - a ticket's pull request adding to a data file a column that only the domain's own code reads (a creation time, an outside service's id for a row). The code already matches it;
+  - a ticket's pull request adding to the outside setup file an account the design missed. It opens the account's ticket itself.
 - A shared module or decision file whose gaps are only partly ticketed, because the specs that need the rest were out of `to-tickets`' scope, stays `architected`.
 - A data or entry points file serves many specs, and which column or entry point belongs to which spec cannot be told reliably. It becomes `ticketed` only when no spec outside `to-tickets`' scope is still `architected`.
 - **Removing an entry point, a store or a column:** delete it from the doc. `to-tickets` finds it in the code and cuts a removal ticket.
@@ -520,6 +589,10 @@ okf_version: "0.2"
 # Guardrails
 
 * [Guardrails](guardrails.md) - The gate command, where each domain's code lives, and what only the user may change.
+
+# Outside setup
+
+* [Outside setup](outside-setup.md) - The accounts at outside services the code needs, and where their keys are kept.
 ```
 
 `docs/architecture/<domain>/index.md`:

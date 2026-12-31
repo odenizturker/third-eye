@@ -15,7 +15,8 @@ it is shaped is in the architecture docs, and how to write it is the implementer
 
 A ticket has no description, no acceptance criteria, no pointer into the architecture docs, no file paths and no code.
 Each of those already lives somewhere else, and a copy here would drift from it. A follow-up is the one ticket that says
-in its own words what it is for, because nothing else does.
+in its own words what it is for, because nothing else does. A setup ticket is the one kind the user does, not an
+implementer.
 
 ## Reading a ticket
 
@@ -35,8 +36,8 @@ Everything an implementer needs follows from the rules a ticket closes:
 
 The contract is read-only for the implementer. When it cannot carry a rule, or is wrong, the implementer stops, sets
 the ticket's status to `needs-architecture` with the reason, and leaves the contract to `to-architecture`. The one
-change allowed is a column only the domain's own code reads (a creation time, an outside service's id for a row),
-added to the data file in the same pull request. A ticket's pull request never changes a `lifecycle`.
+changes allowed, in the same pull request, are a column only the domain's own code reads (a creation time, an outside
+service's id for a row), added to the data file, and an account the design missed, added to the outside setup file. A ticket's pull request never changes a `lifecycle`.
 
 ## Done
 
@@ -51,11 +52,13 @@ The same for every ticket, so it is written here once and never on a ticket:
   it. Only outside services are faked.
 - For every retired rule the ticket closes, the behaviour is gone and no test title references the rule.
 - For a ticket that closes no rule, the code matches its subject doc. For a follow-up, what its Why asks for is there.
+- For a setup ticket, only this: `check-docs`'s `setup` command calls its account set up. The user puts the values into the provider,
+  with `fnox set <NAME>` or on the provider's own site, and closes the ticket.
 - The gate command exits 0.
 
 ## Tickets that close no rule
 
-Allowed in five cases only. Each names its `kind` and its `subject`, an architecture doc given as a path from the
+Allowed in six cases only. Each names its `kind` and its `subject`, an architecture doc given as a path from the
 project root; a follow-up's subject may be any file.
 
 | Kind           | When                                                                                                               | Subject                                  |
@@ -65,11 +68,13 @@ project root; a follow-up's subject may be any file.
 | `architecture` | An architecture-only change with no rule behind it: splitting a table, merging two endpoints, a step of a wide refactor | The data, entry points, shared module or decision doc that changed |
 | `removal`      | A shared module or decision is marked for removal, or the code has an entry point, store or column the docs no longer list | The doc with `status: deprecated`, or the data or entry points file it was deleted from |
 | `follow-up`    | `implement` met work that no open ticket holds, or a question for the user. Only `implement` opens one             | The file or doc it is about              |
+| `setup`        | The code needs an account at an outside service that is not set up yet. The user does it, never `implement`        | `docs/architecture/outside-setup.md`, with the `account` it sets up |
 
 A follow-up also has a **Why**: what has to be done or decided and what happens if it is not, in at most three
 sentences, ending with the ticket or pull request it was met in. "Order numbers are sorted as text, so 10 comes before 9
 in the export. Met in #41." Its status is `open` when the work is clear, and `needs-decision` when the user has to answer
-first: a question, or a change to a protected file or to the contract. The answer is written on the ticket (a comment on
+first: a question, or a change to a protected file or to the contract. It then also has a **Recommendation**: the answer
+the implementer would choose and why, in one or two sentences, so that "yes" is enough of an answer. The answer is written on the ticket (a comment on
 the issue, in `why` in a local file) and its status becomes `open`; an answer that changes the contract goes to
 `to-architecture` instead.
 
@@ -126,13 +131,28 @@ status: needs-decision
 kind: follow-up
 subject: docs/architecture/orders/data.md
 why: "Export files are never deleted, so a customer's addresses stay in storage for good. Met in 02-refund-part-of-a-delivered-order."
+recommendation: "Delete them after 7 days: an export can always be made again."
+---
+```
+
+A ticket for the user, to set up an account:
+
+```markdown
+---
+type: Ticket
+title: Set up the payment provider
+status: open
+kind: setup
+subject: docs/architecture/outside-setup.md
+account: Payment provider
 ---
 ```
 
 - `closes` and `kind`/`subject` never appear together. `blocked_by` is omitted when nothing blocks the ticket.
 - `reason` appears only with `status: needs-architecture`, and always with it.
 - `why` appears only with `kind: follow-up`, and always with it. So does `status: needs-decision`, when the user has to
-  answer first.
+  answer first, and `recommendation` always comes with that status. It may stay once the user has answered.
+- `account` appears only with `kind: setup`, and always with it: an account of the outside setup file.
 - `blocked_by` names other tickets by file name without `.md`.
 - The file has frontmatter and no body.
 - `docs/tickets/` has no index. A finished ticket's file is deleted; git keeps the history.
@@ -162,8 +182,19 @@ lines in the issue body:
 **Why:** Order numbers are sorted as text, so 10 comes before 9 in the export. Met in #41.
 ```
 
+```markdown
+**Kind:** setup
+
+**Subject:** docs/architecture/outside-setup.md
+
+**Account:** Payment provider
+```
+
 - The title is the issue title. The status is the issue's state: open, open with the label `in-progress`,
   `needs-architecture` or `needs-decision`, or closed. The reason for `needs-architecture` is a comment on the issue.
+- A `needs-decision` follow-up has a `**Recommendation:**` line after its Why.
+- A setup ticket also has the label `setup`, so that the user finds what waits for them, and whatever picks the next
+  ticket to implement passes over it.
 - Leave out the Blocked by line when nothing blocks the ticket.
 - The body holds these lines and nothing else.
 
@@ -180,5 +211,6 @@ The check holds for every draft:
   `pending` map when there is one.
 - A ticket closes rules or has a `kind` and `subject`, never both and never neither. A `gate` ticket's subject is the
   guardrails file; a `removal` ticket's subject is marked for removal, or is a data or entry points file.
+  A `setup` ticket's subject is the outside setup file, and no account has two.
 - Every `blocked_by` entry is another ticket in the draft or an issue number, and the blocking edges form no cycle.
 - If the guardrails file is `architected`, the draft holds a `gate` ticket.

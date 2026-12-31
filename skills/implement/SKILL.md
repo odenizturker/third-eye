@@ -7,21 +7,32 @@ disable-model-invocation: true
 
 # Implement
 
-Turn one **ticket** into one pull request the user can decide on. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide: don't ask the user about it.
+Turn one **ticket** into one pull request the user can decide on. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide.
 
-The work runs unattended. You stop for the user in three cases only: the ticket cannot start, the contract cannot carry a rule (both step 1), or the gate cannot run on this machine because a tool is missing that you cannot install. Name the tool then; never make the gate do less.
+**The work runs unattended, so never ask the user anything**, not in the middle and not in the report. The project's instructions on how to put a question to the user are for sessions the user takes part in. Whatever comes up goes one of three ways:
+
+- **It is behind the contract:** decide it. When a later ticket or the user will meet your choice, say it under Worth knowing in the pull request.
+- **It needs the user, and this ticket can be finished without the answer:** put it on a ticket, with the answer you recommend, and carry on: [Follow-up tickets](#follow-up-tickets).
+- **This ticket cannot be finished without the user:** stop, as below.
+
+### Stopping
+
+You stop in four cases only: a ticket that blocks this one is not done, or its status says it is taken or waiting; an account it needs is not set up; the contract cannot carry a rule (all three in step 1); or the gate cannot run on this machine because a tool is missing that you cannot install. A missing `fnox`, or its provider's own tool, counts as an account that is not set up. Never make the gate do less instead.
+
+Write on the ticket what is missing and what you recommend, then notify the user in one line, with the ticket's number and what they have to do: "#41 waits for you: `PAYMENT_WEBHOOK_SECRET` is missing". Use the tool this session has for reaching the user when they are away (in Claude Code, `PushNotification`); with none, the report has to do. Notify only when you stop for something the user has to do: not for a ticket blocked by, or taken by, other work, not for a finished pull request, and not for a follow-up. The first case needs no note on the ticket either.
 
 When the user commented on a pull request this skill opened, go straight to [Answering comments](PULL-REQUEST.md#answering-comments).
 
 ## 1. Take the ticket
 
-1. Read the ticket and its comments. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress`, `needs-architecture` or `needs-decision`.
+1. Read the ticket and its comments. Stop, naming the reason, when a ticket in its Blocked by line is not done, or when its status is already `in-progress`, `needs-architecture` or `needs-decision`. A `setup` ticket is the user's to do, not yours: stop there too.
 2. Read what the ticket stands for, as "Reading a ticket" in the `to-tickets` skill's [FORMAT.md](../to-tickets/FORMAT.md) lists it: the rules it closes, the contract that owns them, `docs/architecture/contract-conventions.md`, and Gate, Layout, Protected and Banned markers in `docs/architecture/guardrails.md`. Call the Skill tool with `check-docs` for the `coverage` table, and with `codebase-design` for how to shape the code. For a ticket that closes no rule, read its subject doc; for a follow-up, its Why says what to do.
 3. When the ticket shows something to a person and the project has designs, look at the design states its rules describe. The project's own instructions (`CLAUDE.md`, `AGENTS.md`) say where the designs are and which source wins where they differ.
-4. Work on a branch of its own, cut from the latest main branch, named `ticket/<number>-<slug>`. When the session already runs in a fresh worktree, use that one.
-5. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
+4. When `docs/architecture/outside-setup.md` exists, find the accounts whose `Needed by:` line names an entry point this ticket builds, and run `check-docs`'s `setup` command with their names, under fnox as its SKILL.md shows. When a value is missing, stop before writing any code: reopen the account's setup ticket, or open it when there is none, add it to this ticket's Blocked by, and name the missing variables on it.
+5. Work on a branch of its own, cut from the latest main branch, named `ticket/<number>-<slug>`. When the session already runs in a fresh worktree, use that one.
+6. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
 
-**The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason (a comment on the issue, `reason` in a local file), and report it. The one change you may make is a column only the domain's own code reads, added to the data file in the same pull request.
+**The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason and the change you recommend (a comment on the issue, `reason` in a local file), and notify the user. Two changes are yours to make, in the same pull request: a column only the domain's own code reads, added to the data file, and an account the design missed, added to the outside setup file and `fnox.toml`.
 
 ## 2. Build it test-first
 
@@ -29,19 +40,24 @@ Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one examp
 
 - **Needed, but built by a later ticket** (a screen a button opens, a function another domain will fill): create it empty, a blank screen or a function that does nothing. When its contract returns something, return the most harmless answer the contract allows: `{ isMarketingAllowed: false }`, not `true`. List it in the pull request.
 - **An example of this ticket needs it to pass** (a date's month name comes from a translation module a later ticket closes the rules of): build the part the example needs, for real, by its contract, and list it in the pull request.
-- **Needed, but done outside the code** (an account at a provider, a key, a DNS record, a legal text): build everything around it, read it from configuration or put a marked placeholder in its place, and list it in the pull request as manual work.
+- **Needed, but an account the design missed:** add it to `docs/architecture/outside-setup.md` as its section in the `to-architecture` skill's [FORMAT.md](../to-architecture/FORMAT.md) describes, its variables to `fnox.toml`, open its setup ticket, build everything around it with the service faked at its edge, and list it in the pull request as manual work.
+- **Needed, but only for the launch** (a legal text, a DNS record): put a marked placeholder in its place and list it in the pull request as manual work. When the project keeps a list of what a launch waits for, add it there too.
 - Everything else the ticket does not close stays out: another ticket has it, or a follow-up gets it.
 
 A `gate` ticket has no examples. It builds what the guardrails file describes: the gate command, CI running it, every protected file complete, and the smallest package each of them needs to run, so that later tickets need not touch a protected file. Show that each check works by making it fail once on a deliberate mistake.
 
 Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
 
+When the ticket's accounts are set up, also try the real service once by hand, with the test account's values and never in the gate, as far as it goes without a person at a screen. Start the program with `fnox exec -- <command>`, which gives it the values and hides them in its output. Never read a value yourself (`fnox get`, `fnox export`, printing the environment), and never write one into the repository, a ticket, a pull request or a prompt. Say in the pull request what was tried and what was not.
+
 ### Follow-up tickets
 
 What you meet outside the ticket is not built here, and it is not lost either. It is work the ticket does not cover (a bug in code it only calls, a check worth adding), or a question for the user that this ticket can be finished without (how long is an export file kept?). Look for an open ticket that already covers it:
 
 - **There is one:** add a comment to that ticket, or to `why` when it is a local follow-up. The ticket that writes the first database query is where "the server's error log prints the values of a failed query" belongs.
-- **There is none:** open a `follow-up`, as "Tickets that close no rule" in the `to-tickets` skill's FORMAT.md describes it: `open` when the work is clear, `needs-decision` when the user has to answer first. On GitHub it gets the labels `ticket` and, for a question, `needs-decision`, created when the repo does not have them.
+- **There is none:** open a `follow-up`, as "Tickets that close no rule" in the `to-tickets` skill's FORMAT.md describes it: `open` when the work is clear, `needs-decision`, with the answer you recommend, when the user has to answer first. On GitHub it gets the labels `ticket` and, for a question, `needs-decision`, created when the repo does not have them.
+
+Either way, a question comes with your recommended answer. When another open ticket cannot be built without the answer, add the follow-up to that ticket's Blocked by.
 
 A follow-up is worth a session of its own or an answer from the user. Something smaller is fixed when it is in code this ticket writes, and otherwise is one line under Worth knowing in the pull request. What the user must do before this merge stays in the pull request, under Before you merge. Never start on a follow-up in the same pull request.
 
@@ -61,7 +77,7 @@ Never merge the pull request, never approve it, and never change a doc's `lifecy
 
 ## 5. Report
 
-In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket.
+In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket. The report asks nothing: a question that is not on a ticket goes onto one first.
 
 ---
 
