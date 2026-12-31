@@ -1,13 +1,13 @@
 ---
 name: implement
-description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. Also answers the user's comments on that pull request."
+description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. A big ticket becomes a stack of small pull requests. Also answers the user's comments on that pull request."
 argument-hint: "<ticket: an issue number or a file under docs/tickets/>"
 disable-model-invocation: true
 ---
 
 # Implement
 
-Turn one **ticket** into one pull request the user can decide on. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide.
+Turn one **ticket** into one pull request the user can decide on, or into a stack of them when one would be too long to read. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide.
 
 **The work runs unattended, so never ask the user anything**, not in the middle and not in the report. The project's instructions on how to put a question to the user are for sessions the user takes part in. Whatever comes up goes one of three ways:
 
@@ -33,6 +33,18 @@ When the user commented on a pull request this skill opened, go straight to [Ans
 6. Set the ticket's status to `in-progress`: the label on GitHub, created when the repo does not have it, or the `status` of a local ticket file.
 
 **The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason and the change you recommend (a comment on the issue, `reason` in a local file), and notify the user. Two changes are yours to make, in the same pull request: a column only the domain's own code reads, added to the data file, and an account the design missed, added to the outside setup file and `fnox.toml`.
+
+### A ticket too big for one pull request
+
+The user reads every pull request, and a long one is read badly. Before you write code, estimate the ticket's diff: every line a person has to read, the tests included, lock files and generated files left out. Above about 1000 lines, build it as a **stack**: two or more parts, each a pull request on top of the one before.
+
+- Cut where a reader would: first what the rest stands on (the start-up, a table, a move of existing code), then one part per rule or per few rules. A rule is closed whole in one part, and an example that falls on a later part's entry point moves the rule to that part.
+- Each part makes sense without the next one, has tests for what it adds, and passes the gate alone.
+- The branches are `ticket/<number>-<slug>-1`, `-2` and so on, each cut from the one before.
+- Take steps 2 to 4 for one part, then for the next. Don't wait for the user to merge one before you start the next.
+- When a part grows far past the estimate while you build it, cut it again before its review.
+
+One change that cannot be cut, such as a name changed in every file, stays one pull request, however long. Say so in its first line. The ticket stays one ticket: it is done when the last part is merged.
 
 ## 2. Build it test-first
 
@@ -77,7 +89,7 @@ Never merge the pull request, never approve it, and never change a doc's `lifecy
 
 ## 5. Report
 
-In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket. The report asks nothing: a question that is not on a ticket goes onto one first.
+In a few lines: the pull request's link, or the stack's links in the order to merge them, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket. The report asks nothing: a question that is not on a ticket goes onto one first.
 
 ---
 

@@ -45,7 +45,7 @@ Break the work into **tracer-bullet** tickets.
 
 - Each slice cuts a narrow but **complete** path through every layer the rule needs (storage, logic, interface, tests): vertical, never a horizontal slice of one layer.
 - The smallest slice closes one rule. A rule is never split across tickets.
-- Start from the spec's user stories: the rules on one story's `Rules:` line are the default slice. Split it when it would not fit in a single fresh context window; merge two when neither is worth a ticket alone.
+- Start from the spec's user stories: the rules on one story's `Rules:` line are the default slice. Split it when it would not fit in a single fresh context window, or when its pull request would be too long to read well (above about 1000 changed lines, tests included); merge two when neither is worth a ticket alone. A slice that is still too long with one rule, as the first one often is because it builds the infrastructure, stays one ticket: `implement` makes a stack of pull requests out of it.
 - A finished slice is verifiable on its own: its rules' examples pass as tests at the places their Rules owned rows name.
 - The ticket that closes a rule tests every example where it falls, at a linked entry point or operation of another file too. When another ticket builds that entry point or operation, the closing ticket is blocked by it: a rule owned by `POST /orders/{orderId}/delivery` whose example falls on `GET /customers/{customerId}/orders` waits for the ticket that builds that endpoint, and still closes the whole rule.
 - Any prefactoring comes first, as its own ticket.

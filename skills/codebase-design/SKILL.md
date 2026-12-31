@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary and rules for designing deep modules behind the architecture's contracts: interfaces, seams, adapters, dependency categories, testability, the naming rule, when a comment is written, one job per function, and closed sets of values as enums. Use when implementing a ticket and shaping the modules behind an entry point, when designing a shared module's interface, when looking for deepening opportunities, or when another skill needs the deep-module vocabulary or the naming rule.
+description: Shared vocabulary and rules for designing deep modules behind the architecture's contracts: interfaces, seams, adapters, dependency categories, testability, the naming rule, when a comment is written, one job per function and per file, and closed sets of values as enums. Use when implementing a ticket and shaping the modules behind an entry point, when designing a shared module's interface, when looking for deepening opportunities, or when another skill needs the deep-module vocabulary or the naming rule.
 ---
 
 # Codebase design
@@ -89,6 +89,19 @@ A function does one job, or it orchestrates: it calls, in order, the functions t
 
 - An operation that does a different job depending on the shape of a parameter is two operations: `addAddress(address: NewAddress)` and `updateAddress(addressId: AddressId, address: NewAddress)`, not `saveAddress(address: NewAddress | { addressId: AddressId })`.
 - This is not a reason for shallow modules: the jobs and their orchestrator can all sit behind one small interface.
+
+## One job per file
+
+A file defines one thing, a function, a class, a component or a set of constants that belong together, and is named after it: `requestRefund.ts`, `OrderSummaryCard.tsx`. What only that thing uses, such as the type of its parameters, stays beside it. As soon as a second file uses it, it gets a file of its own. A reader then finds a thing by its file's name, and two pull requests rarely touch the same file.
+
+- Files that belong together share a folder named after what they do together. A file that gathers the folder's interface for its callers (an `index.ts`) only exports.
+- The rule covers test helpers too: `placeDeliveredOrder.ts` and `fakePaymentProvider.ts`, not one `helpers.ts`.
+- A file's size says nothing about its module's: a deep module is a folder of small files behind one interface.
+- Where the project's Layout or its framework asks for something else, that wins.
+
+## Code never reads the docs
+
+The program, its tests and the gate's own checks run the same when `docs/` is not there. What they need from a doc they hold themselves: a test repeats the values of its example, and a check holds its own list of what it checks. A doc can then be reworded, moved or split without breaking a build. The one tool that reads the docs is one that checks the docs themselves, such as `check-docs`.
 
 ## Closed sets of values
 
