@@ -544,18 +544,24 @@ const SETUP_INDEX = {
 };
 const setupExample = block("to-architecture/FORMAT.md", "```markdown", "## Outside setup file");
 const fnoxExample = block("to-architecture/FORMAT.md", "```toml", "## Outside setup file");
-const withSetup = (edit = (content) => content) => ({ ...SETUP_INDEX, "fnox.toml": fnoxExample, [SETUP]: edit(setupExample) });
+const fnoxPublicExample = block("to-architecture/FORMAT.md", "```toml", "`fnox-public.toml` holds the values");
+const FNOX = { "fnox.toml": fnoxExample, "fnox-public.toml": fnoxPublicExample };
+const withSetup = (edit = (content) => content) => ({ ...SETUP_INDEX, ...FNOX, [SETUP]: edit(setupExample) });
 
 test("outside setup file", () => {
   const { status, output } = run(withSetup());
   assert.equal(status, 0, output);
-  fails({ [SETUP]: setupExample, "fnox.toml": fnoxExample }, /does not list outside-setup\.md under "# Outside setup"/);
+  fails({ [SETUP]: setupExample, ...FNOX }, /does not list outside-setup\.md under "# Outside setup"/);
   fails(withSetup(replace("type: Setup", "type: Decision")), /type must be Setup/);
   fails(withSetup(replace(/# Secrets\n[\s\S]*(?=# Accounts)/, "")), /missing section "# Secrets"/);
   fails({ ...withSetup(), "fnox.toml": null }, /fnox\.toml: is missing/);
   fails({ ...withSetup(), "fnox.toml": replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) }, /fnox\.toml: does not name PAYMENT_API_KEY, a variable of Payment provider/);
   const table = replace(/PAYMENT_API_KEY = .*\n/, "")(fnoxExample) + '\n[secrets.PAYMENT_API_KEY]\nprovider = "vault"\n';
   assert.equal(run({ ...withSetup(), "fnox.toml": table }).status, 0);
+  fails({ ...withSetup(), "fnox-public.toml": "[secrets]\n" }, /fnox\.toml: does not name PAYMENT_ACCOUNT_ID, a variable of Payment provider/);
+  fails({ ...withSetup(), "fnox-public.toml": null }, /fnox\.toml: imports \.\/fnox-public\.toml, which does not exist/);
+  const profile = { "fnox.toml": fnoxExample.replace("fnox-public", "fnox.public"), "fnox.public.toml": fnoxPublicExample };
+  fails({ ...withSetup(), ...profile }, /imports \.\/fnox\.public\.toml, which fnox takes for the file of a profile and skips/);
   fails(withSetup(replace("`PAYMENT_API_KEY`", "the API key")), /Payment provider: "the API key" must be the name of an environment variable/);
   fails(withSetup(replace(/\|.*\n/g, "")), /Payment provider: has no table of variables/);
   fails(withSetup(replace(/Needed by:.*\n/, "")), /Payment provider: has no "Needed by:" line/);
@@ -566,7 +572,7 @@ test("outside setup file", () => {
 
 test("setup says what is missing and never prints a value", () => {
   assert.match(run({}, ["setup"]).output, /no account is needed/);
-  const setup = (args = [], env = {}) => run(withSetup(), ["setup", ...args], { PAYMENT_API_KEY: "", PAYMENT_WEBHOOK_SECRET: "", ...env });
+  const setup = (args = [], env = {}) => run(withSetup(), ["setup", ...args], { PAYMENT_ACCOUNT_ID: "acct_1", PAYMENT_API_KEY: "", PAYMENT_WEBHOOK_SECRET: "", ...env });
 
   const some = setup([], { PAYMENT_API_KEY: "sk_1" });
   assert.equal(some.status, 1);
