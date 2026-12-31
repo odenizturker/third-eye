@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Shared vocabulary and rules for designing deep modules behind the architecture's contracts: interfaces, seams, adapters, dependency categories, testability, the naming rule, one job per function, and closed sets of values as enums. Use when implementing a ticket and shaping the modules behind an entry point, when designing a shared module's interface, when looking for deepening opportunities, or when another skill needs the deep-module vocabulary or the naming rule.
+description: Shared vocabulary and rules for designing deep modules behind the architecture's contracts: interfaces, seams, adapters, dependency categories, testability, the naming rule, when a comment is written, one job per function, and closed sets of values as enums. Use when implementing a ticket and shaping the modules behind an entry point, when designing a shared module's interface, when looking for deepening opportunities, or when another skill needs the deep-module vocabulary or the naming rule.
 ---
 
 # Codebase design
@@ -69,6 +69,19 @@ A name in an interface is read far more often than it is written, and mostly awa
   to register one: `onSessionChange(clear)`.
 
 Casing follows the project's language. `check-docs` reports an operation whose name is a single word, and a name in the architecture docs that holds a common abbreviation or catch-all word (`Ref`, `Info`, `Util` and the like); whether a name of several words is a verb and its object is for you and the user to judge.
+
+## Comments
+
+A comment is written only when it says something the reader needs and the code cannot show. When a comment seems needed to follow the code, change the code first: a better name, a named value, a function of its own. The rule covers every comment, one above a function or a type and one in a test too.
+
+Worth a comment:
+
+- **How something outside behaves:** `// The provider sends an amount of zero as an empty text.`
+- **Why the plain way is not taken:** `// Not in parallel: the provider refuses a second request while one is open.`
+- **What breaks elsewhere:** `// Longer than the server's own timeout, or a payment that worked is told as failed.`
+- **What an empty stand-in waits for:** `// Empty until #42.`
+
+`/** Cancels the order. */` above `cancelOrder` says nothing new, so it is left out. A reason that a test can hold is better kept there: the test fails when somebody forgets it.
 
 ## One job per function
 

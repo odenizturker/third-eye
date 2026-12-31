@@ -11,7 +11,7 @@ For each rule the ticket closes, in the order that lets the work grow from the s
 3. **Next example.** What the last one taught you shapes the next.
 
 - **One at a time.** Writing all the tests first tests the behaviour you imagined, not the one you are building.
-- **Clean up after green, not during it.** When an example passes and the code has become hard to follow, reshape it with the tests green, before the next one. The review looks at the whole.
+- **Clean up after green, not during it.** When an example passes and the code has become hard to follow, reshape it with the tests green, before the next one. A comment that explains what the code does is a sign of it: the `codebase-design` skill says which comments stay. The review looks at the whole.
 - **A changed rule** starts by changing its test to the new outcome. **A retired rule** starts by deleting its tests, then the behaviour.
 - **A bug you find on the way,** or that a reviewer reports, gets a failing test before its fix.
 
