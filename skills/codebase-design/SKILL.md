@@ -109,6 +109,7 @@ A closed set of values is an enum: declared once, under a name, and named wherev
 
 - In a relational store it is an enum type: `create type order_state as enum ('placed', 'delivered', 'cancelled')`, used as the column's type. A `check` constraint lists no values.
 - In code it is the language's checked form of a named set. In TypeScript it is a named union of string literals, `type OrderState = "placed" | "delivered" | "cancelled"`: never the `enum` keyword, which type stripping cannot run, and never a type inferred from a validation schema. A schema that checks input at a boundary (a request, environment variables) is checked against the named type, not the other way round.
+- How the values are written, `PLACED` or `placed`, is the project's to say, in `contract-conventions.md`. The examples in these skills choose nothing.
 - The `kind` that tells the cases of a result apart is the one exception: the result's own type already names its cases.
 
 ## Designing for testability

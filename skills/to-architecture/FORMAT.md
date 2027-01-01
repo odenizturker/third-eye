@@ -7,7 +7,7 @@ Everything under `docs/architecture/` is an [OKF v0.2](https://github.com/Google
 ```
 docs/architecture/
 ├── index.md                          # bundle root index
-├── guardrails.md                     # the gate, where each domain's code lives, what is protected
+├── guardrails.md                     # the gate, where the code lives and how it is arranged, what is protected
 ├── outside-setup.md                  # the accounts at outside services, only when the code needs one
 ├── libraries.md                      # decision (system-wide)
 ├── contract-conventions.md           # decision (system-wide)
@@ -337,8 +337,8 @@ All three sections appear, in this order.
 
 In none of these files:
 
-- File paths, internal services, helpers, function bodies, dependency graphs. Where a domain's code lives is said once,
-  in the guardrails file.
+- File paths, internal services, helpers, function bodies, dependency graphs. Where a domain's code lives and how it is
+  arranged is said once, in the guardrails file.
 - History: no "new", "changed" or "previously". The doc holds the latest decision only. What changed is visible from
   the spec's `pending` map and the `lifecycle` fields.
 - Rejected alternatives, unless someone would otherwise propose them again. Then one line: what and why not.
@@ -376,7 +376,8 @@ The libraries every domain uses are one decision file, `libraries.md`, written i
 
 How every contract crosses a boundary is another, `contract-conventions.md`, written in the same session. Each entry
 point's contract states only what is its own, so what all of them share is decided here once; left out, the first
-ticket picks it by guessing and every later one copies or contradicts it. Implementers are handed this file with
+ticket picks it by guessing and every later one copies or contradicts it. **Input** has a line for every way in that the project has, and is never left
+out: an implementer who finds no rule lets the database be the first to refuse a value. Implementers are handed this file with
 every ticket, so a rule every implementer must follow that no tool enforces yet (where secrets live, what a log line
 may hold) is a bullet here too, added when a review finding or a decision calls for it. One bullet per subject, each
 with its reason when the reason is not obvious:
@@ -390,6 +391,15 @@ with its reason when the reason is not obvious:
   page.
 - **Formats:** an `Instant` is an ISO 8601 string in UTC; `Money` is `{ amountCents: number; currency: string }`; every
   id is a UUID string.
+- **Closed sets:** every value is written in upper case with underscores, in the store, a contract and the code:
+  `'PLACED'`, `"NOT_FOUND"`.
+- **Input:** nothing invalid reaches the database.
+  - A request is checked against its contract type by the server's validation pipe, with the length of every text, and is
+    refused with 400.
+  - A form in the app shows the message beside the field and sends nothing.
+  - Environment variables are checked for presence and format when the program starts. It refuses to start and names the
+    variable, never its value.
+  - An outside service's answer is checked before it is used. One that does not fit counts as a failed call.
 - **Retries:** a request that changes something carries an `Idempotency-Key` header; the same key within 24 hours gets
   the first answer again.
 - **Old app versions:** a field is only ever added. A field or an entry point that is removed keeps answering until
@@ -398,7 +408,7 @@ with its reason when the reason is not obvious:
 
 ## Guardrails file
 
-`docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, where a domain's code lives, and what only the user may change.
+`docs/architecture/guardrails.md` records how the project is kept honest by tools instead of by instructions: the one command that proves a change is good, where a domain's code lives and how it is arranged, and what only the user may change.
 
 ```markdown
 ---
@@ -425,6 +435,14 @@ the latest `main`, through a merge queue.
 
 `<app>` is `server` or `mobile`. Other domains reach a domain only through `index.ts` in that folder.
 
+- Server: a domain's folder holds `controllers/`, `services/`, `repositories/`, `entities/`, `dto/` and `utils/`, as far
+  as it needs them. A controller only calls a service, and only a repository reaches the database. Files are
+  `kebab-case.ts` and carry their layer: `refund-order.service.ts` holds `RefundOrderService`.
+- App: a screen has a folder in `screens/`: `OrderScreen/` holds `OrderScreen.tsx`, `styles.ts`, its hooks
+  (`useOrder.ts`) and its child components. What several screens of a domain share is in `components/`, what every
+  domain shares in `apps/mobile/src/components/`. Components are `PascalCase.tsx`, the rest is `camelCase.ts`.
+- Tests: `apps/<app>/test/unit/` and `apps/<app>/test/integration/`, each with the folders of `src/` below it, named
+  `<file>.unit.test.ts` and `<file>.integration.test.ts`. Their helpers are in `test/support/`.
 - Migrations: one file per change in `apps/server/migrations/`, named after its UTC timestamp.
 - Language files: one per domain and language, `apps/mobile/src/<domain>/copy.<language>.json`.
 
@@ -452,14 +470,14 @@ the latest `main`, through a merge queue.
 All five sections appear, in this order.
 
 - **Gate:** the first line is the command, alone on the line and in backticks, because skills and hooks read it from here. Below it, a sentence or two on what it runs. A project has exactly one gate: tickets, hooks and CI call this command and name no tool. CI runs it on the result of merging a pull request with the latest main branch (a merge queue), so two pull requests that pass alone cannot break main together. Write the command even if it does not exist yet; `lifecycle: architected` tells `to-tickets` to build it first.
-- **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder; every other placeholder in the pattern is explained below it, with its values. Then how other domains may reach in, and, one bullet each, how a domain adds to what every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines. How the code inside a domain is split is the implementer's. This is the only place in the bundle that names a code location.
+- **Layout:** the first line is the path pattern for a domain's code, alone on the line and in backticks. `<domain>` stands for the domain's folder; every other placeholder in the pattern is explained below it, with its values. Then how other domains may reach in, and, one bullet each, how a domain adds to what every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines. Then, one bullet per kind of app and one for the tests, how the code inside a domain is arranged: its folders and layers and who may call whom, what a screen is made of, how files are named and cased, where tests live and what they are called. The user chose these in the grilling; a Layout that stops at the domain's folder is not finished. Which modules, functions and components there are stays the implementer's. This is the only place in the bundle that names a code location.
 - **Protected:** one bullet per path or glob, in backticks, optionally followed by why. These change only with the user's approval, never as a side effect of other work: tool configuration, the gate's own script, CI, and this file, which is always listed. Only a ticket whose subject they are changes them (the `gate` ticket, which also creates them in a new project), and the user approves the change by reviewing its pull request.
 - **Banned markers:** one bullet per piece of text that switches a check off, in backticks: suppression comments, skipped tests. The gate fails when one appears in the code. `None.` when the stack has none.
 - **Review only:** rules no tool can enforce yet that only a reviewer checks, one bullet each. Reviewers read this list; implementers are handed only Gate and Layout. A rule an implementer must follow goes into `contract-conventions.md`. It starts as `None.` and grows only from review findings.
 
 ### What never goes in
 
-Rules. No lint rules, no import restrictions, no coding conventions. A rule lives in the configuration of the tool that enforces it, with its reason in the tool's error message, and it is added when a review finding calls for it, never designed in advance. Only a rule that no tool can enforce and only a reviewer checks lands here, under Review only.
+Rules beyond the Layout. No lint rules, no import restrictions, no other coding conventions. Where a tool can enforce a line of the Layout (the case of a file's name, who may import whom), the `gate` ticket sets it up. Any other rule lives in the configuration of the tool that enforces it, with its reason in the tool's error message, and it is added when a review finding calls for it, never designed in advance. Only a rule that no tool can enforce and only a reviewer checks lands here, under Review only.
 
 ## Outside setup file
 
