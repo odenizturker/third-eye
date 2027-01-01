@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. A big ticket becomes a stack of small pull requests. Also answers the user's comments on that pull request."
+description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view until every fix has been seen, with the reviewers' opinion on merging posted on the pull request. A big ticket becomes a stack of small pull requests. Also answers the user's comments on that pull request."
 argument-hint: "<ticket: an issue number or a file under docs/tickets/>"
 disable-model-invocation: true
 ---
@@ -81,7 +81,7 @@ A follow-up is worth a session of its own or an answer from the user. Something 
 
 ## 3. Review
 
-Follow [REVIEW.md](REVIEW.md): reviewers with fresh contexts each take one point of view, you fix or reject what they find, and they look at the fixes once more. Two rounds at most.
+Follow [REVIEW.md](REVIEW.md): reviewers with fresh contexts each take one point of view, you fix or reject what they find, and they look at the fixes, until a round leads to no change. No fix reaches the user unreviewed.
 
 Run the gate again after the last change.
 
@@ -89,7 +89,7 @@ Run the gate again after the last change.
 
 Follow [PULL-REQUEST.md](PULL-REQUEST.md): push the branch, open the pull request, wait for CI, then post the reviewers' opinion on merging as a comment.
 
-When CI fails, fix the cause and push again; [REVIEW.md](REVIEW.md) says what a change after the last review does to the opinion. A failure you cannot fix after three attempts is reported in the opinion, which is then red.
+When CI fails, fix the cause and push again; [REVIEW.md](REVIEW.md) says that such a fix is reviewed too. A failure you cannot fix after three attempts is reported in the opinion, which is then red.
 
 Never merge the pull request, never approve it, and never change a doc's `lifecycle`.
 
@@ -99,4 +99,4 @@ In a few lines: the pull request's link, or the stack's links in the order to me
 
 ---
 
-_Credit: the shape (test-first, then a review by sub-agents) and [TDD.md](TDD.md) are adapted from [Matt Pocock](https://github.com/mattpocock)'s [`implement`](https://github.com/mattpocock/skills/tree/main/skills/engineering/implement), [`tdd`](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) and [`code-review`](https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review) skills in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `558baad`). Here the places to test come from the architecture docs instead of a question to the user, the review has up to six points of view and two rounds, and it ends in an opinion on merging. Used under the MIT License: see [LICENSE](./LICENSE)._
+_Credit: the shape (test-first, then a review by sub-agents) and [TDD.md](TDD.md) are adapted from [Matt Pocock](https://github.com/mattpocock)'s [`implement`](https://github.com/mattpocock/skills/tree/main/skills/engineering/implement), [`tdd`](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd) and [`code-review`](https://github.com/mattpocock/skills/tree/main/skills/engineering/code-review) skills in [mattpocock/skills](https://github.com/mattpocock/skills) (commit `558baad`). Here the places to test come from the architecture docs instead of a question to the user, the review has up to six points of view and goes on until every fix has been seen, and it ends in an opinion on merging. Used under the MIT License: see [LICENSE](./LICENSE)._
