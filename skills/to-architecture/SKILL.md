@@ -10,6 +10,8 @@ Decide the **contracts** of the system: what each domain stores, every way into 
 
 Only what an implementer must not guess is fixed here. Everything behind the contracts, the services and internal modules, their interfaces and how they depend on each other, is the implementer's, inside the guardrails: it can be changed in one pull request, while a table, an endpoint the app already calls or a link already shared cannot.
 
+Two things behind the contracts are fixed here all the same, once for the whole project, because every ticket repeats them and the user meets them in every pull request: how the code is arranged in folders and layers, and where input is checked.
+
 Three artifacts, three roles:
 
 - **Specs** (`docs/specs/`) say what the system must do. This skill reads them and never edits their content, except to write a rule the user approves (step 5).
@@ -20,7 +22,7 @@ Division of labour:
 
 | Step | Decides | Never decides |
 | --- | --- | --- |
-| This skill | Stores and their constraints, entry points and their contracts, the conventions every contract follows, shared modules and their interfaces, rule ownership, flows of complex entry points, the libraries every domain uses, the accounts the user must open at outside services, the gate command, where each domain's code lives, what is protected | Order of work, slicing, internal modules and services, tool configuration, lint rules |
+| This skill | Stores and their constraints, entry points and their contracts, the conventions every contract follows, shared modules and their interfaces, rule ownership, flows of complex entry points, the libraries every domain uses, the accounts the user must open at outside services, the gate command, where each domain's code lives and how it is arranged in folders and layers, where and how input is checked, what is protected | Order of work, slicing, internal modules and services, tool configuration, lint rules |
 | `to-tickets` | Order, vertical slices, blockers, prefactoring (from the gap between docs and code) | Anything architectural. If it finds a gap, it stops and asks |
 | Implementer | Everything behind an entry point or a shared module's interface, following the `codebase-design` skill | Stores, entry points, shared modules, rule ownership |
 
@@ -54,7 +56,7 @@ Read [FORMAT.md](FORMAT.md) before writing.
 5. Dispatch a sub-agent with a fresh context window to explore the code and report back concisely:
    - the stores and entry points the code already has, and where they differ from the architecture docs;
    - how the in-scope rules are implemented today, if at all: which entry point carries them, where they are tested;
-   - if `docs/architecture/guardrails.md` does not exist: the stack and the libraries the code already uses throughout, the commands that check the code today (type checking, linting, tests), where each domain's code lives, and which files configure those checks and CI.
+   - if `docs/architecture/guardrails.md` does not exist: the stack and the libraries the code already uses throughout, the commands that check the code today (type checking, linting, tests), where each domain's code lives and how it is arranged in folders and layers, where input is checked, and which files configure those checks and CI.
 
 Merge the domain reports into one picture before grilling: one store per entity, even when several domains asked for it, and one owner per rule.
 
@@ -72,9 +74,18 @@ The tree covers, for the work in scope:
 - **Ownership:** which entry point or shared module owns each rule, and where each of its examples is tested. Every rule is owned exactly once. Its examples are tested at its owner, or at the entry point or operation of another file where they fall, named as a link in the owner's Rules owned row: a delivery rule owned by `POST /orders/{orderId}/delivery`, whose example is the order showing as delivered in the customer's order list, is tested at `GET /customers/{customerId}/orders` too.
 - **Flows:** the order of the steps, and what happens when one fails, for an entry point that reaches two or more shared modules, other domains or outside services.
 - **Guardrails**, when `docs/architecture/guardrails.md` does not exist yet: the gate command, and that CI runs it on the result of merging with the latest main branch; the layout pattern and its placeholders, and how each domain adds to the files every domain adds to (migrations, language files, a route table) without two pull requests touching the same lines; the protected files and the banned markers. Review only starts as `None.`
-- **Contract conventions**, when `docs/architecture/contract-conventions.md` does not exist yet: how a result and the errors every entry point can return travel over the network, how a caller is identified, paging, the formats of times, money and ids, how a repeated request is recognised, and how an entry point changes while older app versions still call it. They go into that decision file, as FORMAT.md shows.
-- **Libraries**, when `docs/architecture/guardrails.md` does not exist yet, or when the work needs one that no decision file names: the libraries every domain will use, such as the server framework, data access and migrations, the schemas shared across a network boundary, the test runners, the linter and the app's navigation. Left out, the first ticket picks them by guessing, and changing one later touches every domain. They go into one decision file. A library used inside one domain stays the implementer's.
+- **Code structure**, when the guardrails file does not exist yet, or its Layout stops at the domain's folder. Always ask, one question per kind of app (server, app, web pages), each with the folder tree of one example domain that you recommend, drawn out to its files, and where the usual practice of the framework differs from it (the `research` skill):
+  - the layers inside a domain, a folder for each, and who may call whom: does a controller reach the database, or only a repository?
+  - what one screen or component is made of: its own folder, its styles, its hooks, its child components; and where what several screens share lives;
+  - how a file is named and cased, and whether a class or a file carries its layer in its name;
+  - where tests and their helpers live, beside the code or in a folder of their own, and how a unit test and an integration test are told apart;
+  - how a language file is grouped.
+- **Input checks**, when `docs/architecture/contract-conventions.md` does not say where input is checked. Always ask, as one question with a row for every way in that the project has: a request, a form in the app, a link's parameters, an environment variable, an uploaded file, an outside service's answer. Each row says where it is checked, with which library, what is checked beyond its type (length, format, a text or a time zone the store would refuse), and what happens when it is wrong: a 400, a message beside the field, a program that refuses to start and names the variable. Nothing invalid reaches the store: a value only the store would refuse is a way in that was missed.
+- **Contract conventions**, when `docs/architecture/contract-conventions.md` does not exist yet: how a result and the errors every entry point can return travel over the network, how a caller is identified, paging, the formats of times, money and ids, how a repeated request is recognised, how the values of a closed set are written (`PLACED` or `placed`), and how an entry point changes while older app versions still call it. They go into that decision file, as FORMAT.md shows.
+- **Libraries**, when `docs/architecture/guardrails.md` does not exist yet, or when the work needs one that no decision file names: the libraries every domain will use, such as the server framework, data access and migrations, the schemas shared across a network boundary, the test runners, the linter and the app's navigation. Left out, the first ticket picks them by guessing, and changing one later touches every domain. They go into one decision file. A library used inside one domain stays the implementer's. For a library the user will read every day (data access, validation, styles), show the same few lines written with each real alternative: a syntax the user dislikes is a reason to choose another, and it is cheap only now. For data access, also settle how a migration is made, by the library's own command or by hand, and that the gate fails when the code's tables and the migrations differ.
 - **Outside setup**, when the work in scope calls a service the outside setup file does not list: each account the code needs, what the user turns on there, and the variables it fills. Find these steps yourself, with the `research` skill, and ask only for what is the user's: which service to use where several fit, and, once per project, which fnox provider keeps the values. Ask what the user already has before you recommend one. Implementers run without the user, so what is missing here is found when the work is already under way.
+
+**Code structure and input checks are the user's taste as much as a technical choice.** So they are always asked, also when one answer is usual for the framework, and never settled alone and listed at the close. They are asked once per project: what the user answers goes into the Layout and the conventions, and no ticket asks again.
 
 Do not design internal modules, services, lint rules, import restrictions or coding conventions, and do not write tool configuration, `fnox.toml` aside: those are the implementer's, or are built later, one at a time, from review findings.
 
@@ -122,7 +133,7 @@ List the files written, the decisions made outside the scope, the contradictions
 ## Rules of thumb
 
 - Fix a thing here only if two implementers, each working on their own ticket, would otherwise build it differently and the difference would be a bug or expensive to undo. Everything else is the implementer's.
-- Never file paths, never internal services, never function bodies: where a domain's code lives is said once, in the guardrails file's Layout.
+- Never file paths, never internal services, never function bodies: where a domain's code lives and how it is arranged is said once, in the guardrails file's Layout.
 - Every architecture doc must survive a full rewrite of the code behind the contracts unchanged. If a sentence would not, it describes the implementation, not the architecture.
 - Mention a rejected alternative only when someone would otherwise propose it again.
 - Use the glossary's domain terms for names, and never a word it lists under _Avoid_ for the concept you are naming. Use the `codebase-design` naming rule for every operation, field and parameter of a contract, and its rule on closed sets of values for every store and contract.
