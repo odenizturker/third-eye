@@ -66,6 +66,18 @@ A `gate` ticket has no examples. It builds what the guardrails file describes: t
 
 Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
 
+### Try it as a person would
+
+Tests show that the parts work; only the running program shows that they work together. When the ticket changes something a person uses, go through it once in the running program before anyone reviews: on a simulator or an emulator for a phone app, in a browser for a web page. The project's `README.md` says how to start it, and with which tool to press and type.
+
+- Take the ticket's examples that a person can walk through, and what they do right after: leave the screen, come back, close the program and open it again.
+- Keep each walk as a scenario file where the project has a place for them, so the next ticket can run it again. It is not part of the gate unless the guardrails say so.
+- What goes wrong is a bug the tests missed: write the failing test first, as for any other, then fix it, and walk through it again.
+- A step that needs a person (a password, a fingerprint, a paid membership) is not worked around. Go as far as it, and put the rest under Before you merge in the pull request. Never sign in with an account you find on the machine, and keep its name and address out of every picture: use the test account the project gives you, or stop there.
+- Where a walk ends on a screen that is still empty, give the screen its name in a throwaway copy, to see that the right one opened, and say so in the pull request.
+- When the program cannot run on this machine, or the project does not say how to start it, say so in the pull request. It does not stop the ticket.
+- Walk through it again when a later fix changes what a person does or sees.
+
 When the ticket's accounts are set up, also try the real service once by hand, with the test account's values and never in the gate, as far as it goes without a person at a screen. Start the program with `fnox exec -- <command>`, which gives it the values and hides them in its output. Never read a value yourself (`fnox get`, `fnox export`, printing the environment), and never write one into the repository, a ticket, a pull request or a prompt. Say in the pull request what was tried and what was not.
 
 ### Follow-up tickets

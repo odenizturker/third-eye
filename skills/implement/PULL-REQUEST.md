@@ -20,6 +20,13 @@ A customer can refund some of the items of a delivered order.
 - `orders.refund_window`: 3 tests in `refunds.test.ts`
 - `orders.partial_refund_allowed`: 2 tests in `refunds.test.ts`
 
+## Tried in the running program
+
+On an iPhone 17 simulator:
+
+- ✅ Refund one of three items, close the app, open it again: the order shows the refund
+- ⚪ Pay by card: needs a person at the bank's page
+
 ## Empty for now
 
 - The refund receipt screen is blank: its rules are closed by #47.
@@ -36,6 +43,7 @@ A customer can refund some of the items of a delivered order.
 
 - **Before you merge:** manual work outside the code, one checkbox each: a placeholder to fill, a try on a real device, an account the design missed, with its setup ticket. Say when it can wait for the launch. It comes first because nothing else in the pull request reminds the user of it.
 - **What works now:** what a person can do now, then each closed rule with its tests. For a ticket that closes no rule, what the subject doc asked for.
+- **Tried in the running program:** where it ran, then one line per walk with what was seen: ✅ it worked, ❌ it does not work yet, with the reason, ⚪ not tried, with the reason. Only what you really walked through gets a ✅; a passing test is not a walk.
 - **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.
 - **Follow-ups:** each follow-up ticket opened, and each open ticket that got a comment, in one line; the ones that wait for the user's answer first.
 - **Worth knowing:** a column added to a data file, a contract remark from the review, a choice behind the contract that a later ticket will meet. Three lines at most.
