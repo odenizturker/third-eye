@@ -2,15 +2,17 @@
 
 You wrote the code, so you are the worst judge of it. Reviewers who did not see you work each look at it from one point of view, because one reviewer asked for everything finds the loudest problem and stops. Their colours at the end become the opinion on the pull request.
 
-There are two rounds at most. A third rarely finds a bug and often starts undoing the second.
+**No fix goes to the user without a reviewer having seen it.** So the rounds go on until one of them leads to no change, as section 3 says. Each looks only at what changed since the one before, so they get shorter by themselves.
 
-**In a stack, every pull request is reviewed on its own,** as if it were the only one: its own reviewers with fresh contexts, its own two rounds, its own opinion. A reviewer of one part never goes on to the next, and no part is skipped because it is small or closes no rule. In the prompt below:
+A clean merge of the main branch is no change to review, and neither is the pull request's own text or its pictures.
+
+**In a stack, every pull request is reviewed on its own,** as if it were the only one: its own reviewers with fresh contexts, its own rounds, its own opinion. A reviewer of one part never goes on to the next, and no part is skipped because it is small or closes no rule. In the prompt below:
 
 - `[DIFF COMMAND]` compares the part with the branch it stands on, not with the main branch.
 - `[RULES]` are the rules this part closes, or what it prepares when it closes none.
 - What a later part builds goes under "Empty on purpose", so that nobody reports it as missing.
 
-A fix brought up from a part below changes the parts above it. Where it needed more than a clean merge there, such as a conflict settled by hand, it counts as a change after the last review, by the last list in this file.
+A fix brought up from a part below changes the parts above it. Where it needed more than a clean merge there, such as a conflict settled by hand, those parts get one more round too.
 
 ## 1. First round
 
@@ -97,11 +99,11 @@ Merge findings that several reviewers share. A finding is a claim to check, not 
 
 Commit the fixes and run the gate.
 
-## 3. Second round
+## 3. The next rounds
 
-Skip it when the first round changed no code and every opinion was green.
+The review is over when a round led to no change and you rejected no important finding in it, or when a reviewer repeated an important finding that you had already rejected and nothing else changed.
 
-Go back to **every** reviewer, the ones with no findings too, because their opinion was about code that has changed since. Continue the same sub-agent where the harness can; otherwise start a fresh one with the prompt above and its first report. Give each:
+Otherwise go back to **every** reviewer, the ones with no findings too, because their opinion was about code that has changed since. Continue the same sub-agent where the harness can; otherwise start a fresh one with the prompt above and its first report. Give each:
 
 ```
 The author has answered your findings:
@@ -121,9 +123,17 @@ report it again, answering the reason, when it does not.
 Report in the same format and end with your opinion on the code as it is now.
 ```
 
-Settle this round's findings the same way. No reviewer looks again, so the reviewer's last opinion is adjusted by rule, and only as follows:
+Settle this round's findings the same way, and give the fixes to the reviewers again.
 
-- An important finding of the second round that you fixed: **yellow**, "fixed after the last review", pointing at the fix.
-- An important finding of the second round that you rejected, new or repeated: **yellow**, with both views in a sentence each.
+From the third round on, fix important findings only: late small fixes often undo earlier ones. A minor finding of such a round stays open and is listed in the opinion.
+
+Five rounds are the limit, counted anew after the user's comments. When the fifth still has an important finding, leave it open and stop.
+
+## 4. The opinion
+
+The reviewers' last opinions are about the code as it is now, so they stand as they are, with two exceptions:
+
+- An important finding that you rejected and its reviewer repeated: **yellow**, with both views in a sentence each.
 - An important finding still open: **red**.
-- Any later change to the code, such as a fix for CI, that is more than a test's setup: the point of view it touches becomes **yellow**, "changed after the last review", pointing at the commit.
+
+Code that changes after that, such as a fix for CI, gets one more round before its opinion is posted.

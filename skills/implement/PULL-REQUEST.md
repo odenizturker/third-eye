@@ -61,12 +61,12 @@ A ticket built as a stack ([SKILL.md](SKILL.md#a-ticket-too-big-for-one-pull-req
 - Its title is the ticket's title and what this part builds, with no number: "Refund part of a delivered order: the endpoint".
 - Its first line is `Part of #41. Merge after #58.` Only the last part says `Closes #41`, and only there is a local ticket's file deleted.
 - What works now names the rules this part closes. A part that closes none says what the next one builds on it.
-- A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Each part whose code a fix changed goes back to its own reviewers and gets a new opinion. Bring each fix into the parts above it, in order, and run the gate in each.
+- A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Each part that a fix changed goes back to its own reviewers and gets a new opinion. Bring each fix into the parts above it, in order, and run the gate in each.
 - When a part is merged, bring the main branch into the next one and make the main branch its base, unless the tracker already did.
 
 ## Opinion
 
-Once CI has finished, post one comment. You assemble it and add no judgement: the colours and reasons are the reviewers', word for word, except where the last list in [REVIEW.md](REVIEW.md) changes them.
+Once CI has finished, post one comment. Post one only after a review: when no reviewer has looked at anything new, the last opinion still stands, and a second comment that says the same is noise. An answered question, a new picture or a changed description brings no new opinion. You assemble it and add no judgement: the colours and reasons are the reviewers', word for word, except where "The opinion" in [REVIEW.md](REVIEW.md) changes them.
 
 ```markdown
 ### 🟡 Human review recommended
@@ -123,8 +123,10 @@ Gap: implementer, the contract names the customer's time zone. Missed by: correc
 
 - **Gap** is the earliest step that could have prevented it: `spec`, `architecture`, `ticket` or `implementer`, with the reason in a few words.
 - **Missed by** is the reviewer whose point of view covers it, or `none` when no point of view does.
-- When the contract has to change, do as step 1 of [SKILL.md](SKILL.md) says. When the spec has to change, leave the rule as it is and say that `to-spec` has to change it. Either way the problem stays open, so post a new opinion: red, naming it.
+- When the contract has to change, do as step 1 of [SKILL.md](SKILL.md) says. When the spec has to change, leave the rule as it is and say that `to-spec` has to change it. Either way the problem stays open: say in the answer that the pull request is not ready to merge. The opinion after the next review is red and names it.
 
 The tag also marks the comment as an agent's, since an agent often writes from the user's own account. A comment that starts with neither a tag nor an opinion heading is the user's.
 
-After changing code, run the gate and push. Then give the changes to every reviewer that has a colour in the last opinion, in one round with the second-round prompt of [REVIEW.md](REVIEW.md), the user's comments in place of the findings. In a new session, where the first reports are gone, start each reviewer fresh with the first-round prompt and its row of the last opinion. Post a new opinion comment. The older one stays, so the two can be compared.
+After changing code, run the gate and push. Then every reviewer that has a colour in the last opinion looks at the changes, with the prompt of "The next rounds" in [REVIEW.md](REVIEW.md), the user's comments in place of the findings. The rounds go on as that section says, so every fix is seen, the ones the reviewers led to as well. In a new session, where the first reports are gone, start each reviewer fresh with the first-round prompt and its row of the last opinion.
+
+When the reviewers are done, post a new opinion comment. The older one stays, so the two can be compared. When no code changed, there is nothing to review and no new opinion.
