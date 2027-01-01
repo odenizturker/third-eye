@@ -61,7 +61,7 @@ A ticket built as a stack ([SKILL.md](SKILL.md#a-ticket-too-big-for-one-pull-req
 - Its title is the ticket's title and the part: "Refund part of a delivered order (2 of 3): the endpoint".
 - Its first line is `Part of #41. Merge after #58.` Only the last part says `Closes #41`, and only there is a local ticket's file deleted.
 - What works now names the rules this part closes. A part that closes none says what the next one builds on it.
-- A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Bring each fix into the parts above it, in order, and run the gate in each.
+- A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Each part whose code a fix changed goes back to its own reviewers and gets a new opinion. Bring each fix into the parts above it, in order, and run the gate in each.
 - When a part is merged, bring the main branch into the next one and make the main branch its base, unless the tracker already did.
 
 ## Opinion

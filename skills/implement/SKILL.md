@@ -41,7 +41,7 @@ The user reads every pull request, and a long one is read badly. Before you writ
 - Cut where a reader would: first what the rest stands on (the start-up, a table, a move of existing code), then one part per rule or per few rules. A rule is closed whole in one part, and an example that falls on a later part's entry point moves the rule to that part.
 - Each part makes sense without the next one, has tests for what it adds, and passes the gate alone.
 - The branches are `ticket/<number>-<slug>-1`, `-2` and so on, each cut from the one before.
-- Take steps 2 to 4 for one part, then for the next. Don't wait for the user to merge one before you start the next.
+- **Treat each part as a job of its own.** Take steps 2 to 4 whole for one part before you start the next: build it, run the gate, have it reviewed by every point of view its diff calls for, open its pull request and post its opinion. Never build the whole stack first and have it reviewed at once: that is the long diff again, which the stack is there to avoid. Don't wait for the user to merge a part before you start the next.
 - When a part grows far past the estimate while you build it, cut it again before its review.
 
 One change that cannot be cut, such as a name changed in every file, stays one pull request, however long. Say so in its first line. The ticket stays one ticket: it is done when the last part is merged.

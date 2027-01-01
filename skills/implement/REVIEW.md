@@ -2,7 +2,15 @@
 
 You wrote the code, so you are the worst judge of it. Reviewers who did not see you work each look at it from one point of view, because one reviewer asked for everything finds the loudest problem and stops. Their colours at the end become the opinion on the pull request.
 
-There are two rounds at most. A third rarely finds a bug and often starts undoing the second. In a stack, each part has its own review, of its own diff.
+There are two rounds at most. A third rarely finds a bug and often starts undoing the second.
+
+**In a stack, every pull request is reviewed on its own,** as if it were the only one: its own reviewers with fresh contexts, its own two rounds, its own opinion. A reviewer of one part never goes on to the next, and no part is skipped because it is small or closes no rule. In the prompt below:
+
+- `[DIFF COMMAND]` compares the part with the branch it stands on, not with the main branch.
+- `[RULES]` are the rules this part closes, or what it prepares when it closes none.
+- What a later part builds goes under "Empty on purpose", so that nobody reports it as missing.
+
+A fix brought up from a part below changes the parts above it. Where it needed more than a clean merge there, such as a conflict settled by hand, it counts as a change after the last review, by the last list in this file.
 
 ## 1. First round
 
