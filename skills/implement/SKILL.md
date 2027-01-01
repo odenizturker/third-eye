@@ -1,13 +1,13 @@
 ---
 name: implement
-description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. Also answers the user's comments on that pull request."
+description: "Build one ticket into a reviewed pull request: test-first from the spec's examples, reviewed by fresh sub-agents from up to six points of view in at most two rounds, with the reviewers' opinion on merging posted on the pull request. A big ticket becomes a stack of small pull requests. Also answers the user's comments on that pull request."
 argument-hint: "<ticket: an issue number or a file under docs/tickets/>"
 disable-model-invocation: true
 ---
 
 # Implement
 
-Turn one **ticket** into one pull request the user can decide on. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide.
+Turn one **ticket** into one pull request the user can decide on, or into a stack of them when one would be too long to read. The spec says what to build, the architecture docs fix the contract, and everything behind the contract is yours to decide.
 
 **The work runs unattended, so never ask the user anything**, not in the middle and not in the report. The project's instructions on how to put a question to the user are for sessions the user takes part in. Whatever comes up goes one of three ways:
 
@@ -34,9 +34,27 @@ When the user commented on a pull request this skill opened, go straight to [Ans
 
 **The contract is read-only.** When it cannot carry a rule, contradicts itself, or the ticket needs a protected file that is not its subject to change, stop. Set the ticket to `needs-architecture`, write the reason and the change you recommend (a comment on the issue, `reason` in a local file), and notify the user. Two changes are yours to make, in the same pull request: a column only the domain's own code reads, added to the data file, and an account the design missed, added to the outside setup file and `fnox.toml`.
 
+### A ticket too big for one pull request
+
+The user reads every pull request, and one above about 1000 lines is read badly. Such a ticket is built as a **stack**: two or more parts, each a pull request on top of the one before. Nobody can tell the number of lines before the code is there, so don't estimate it: list the pieces first, then measure while you build.
+
+1. **List the pieces** before you write code, in the order they stand on each other: what the ticket sets up (the start-up, a table), each entry point, each screen. The contract names them. The end of a piece is where the work can be cut.
+2. **Measure after every commit,** and commit each time an example passes. Count the lines added and removed since the branch this part stands on, the tests included, lock files and generated files left out: `git diff --shortstat <that branch>... -- . ':!<lock file>'`.
+3. **Cut above about 700 lines:** start no new piece. Finish the one you are in, and make what is there a part. The rest goes into the next one. A ticket that never gets there stays one pull request.
+
+How to cut:
+
+- A rule is closed whole in one part, and an example that falls on a later part's entry point moves the rule to that part.
+- Each part makes sense without the next one, has tests for what it adds, and passes the gate alone.
+- The first part keeps the ticket's branch. The next ones are `ticket/<number>-<slug>-2`, `-3` and so on, each cut from the one before.
+- **Treat each part as a job of its own.** Take steps 2 to 4 of this skill whole for one part before you start the next: build it, run the gate, have it reviewed by every point of view its diff calls for, open its pull request and post its opinion. Never build the whole stack first and have it reviewed at once: that is the long diff again, which the stack is there to avoid. Don't wait for the user to merge a part before you start the next.
+- When one piece alone passes 1000 lines, cut between two of its rules, at the commit where the earlier one is whole.
+
+A change that cannot be cut, such as a name changed in every file, stays one pull request, however long. Say why in its first line. The ticket stays one ticket: it is done when the last part is merged.
+
 ## 2. Build it test-first
 
-Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one example, one failing test at the place its Rules owned row names, the code that makes it pass, a commit when it stands on its own.
+Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one example, one failing test at the place its Rules owned row names, the code that makes it pass, a commit.
 
 - **Needed, but built by a later ticket** (a screen a button opens, a function another domain will fill): create it empty, a blank screen or a function that does nothing. When its contract returns something, return the most harmless answer the contract allows: `{ isMarketingAllowed: false }`, not `true`. List it in the pull request.
 - **An example of this ticket needs it to pass** (a date's month name comes from a translation module a later ticket closes the rules of): build the part the example needs, for real, by its contract, and list it in the pull request.
@@ -77,7 +95,7 @@ Never merge the pull request, never approve it, and never change a doc's `lifecy
 
 ## 5. Report
 
-In a few lines: the pull request's link, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket. The report asks nothing: a question that is not on a ticket goes onto one first.
+In a few lines: the pull request's link, or the stack's links in the order to merge them, its overall colour with the reason, the manual work waiting for the user, the empty stand-ins, and the follow-ups you opened, the ones that wait for an answer first. When you stopped instead, the reason and what would unblock the ticket. The report asks nothing: a question that is not on a ticket goes onto one first.
 
 ---
 

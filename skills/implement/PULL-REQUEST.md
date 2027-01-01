@@ -39,9 +39,30 @@ A customer can refund some of the items of a delivered order.
 - **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.
 - **Follow-ups:** each follow-up ticket opened, and each open ticket that got a comment, in one line; the ones that wait for the user's answer first.
 - **Worth knowing:** a column added to a data file, a contract remark from the review, a choice behind the contract that a later ticket will meet. Three lines at most.
-- When the design reviewer took photographs and the project says how to show them on a pull request, add **Screens**: the design and the screen side by side, one row per state.
+- **Screens:** when the pull request changes something a person sees, the design and the running screen side by side, one row per state the design reviewer compared. They come right after What works now. See [Screens](#screens).
 
 A local ticket has no `Closes` line: its file is deleted in the pull request. When the project has no remote at all, the branch is the result, and the description and the opinion go into the report.
+
+## Screens
+
+The design reviewer's photographs go on the pull request, so the user can judge the look without starting the app.
+
+- Take a screen again when a later fix changed how it looks. When that is not possible, say so above the table.
+- Say what the photographs come from when it is not what people will use: "from the browser build, not a phone".
+- They show example data only, never a real person's.
+- Where they are kept is the project's to say. When it says nothing, put them on a branch of their own, `screenshots/pr-<number>`, with no history and nothing else on it, and link each as `https://github.com/<owner>/<repo>/blob/screenshots/pr-<number>/<state>.png?raw=true`. The main branch then never carries them, and whoever can read the repository can see them.
+- When there are none, because the opinion on the design is `not checked`, leave the section out: the opinion gives the reason.
+
+## A stack
+
+A ticket built as a stack ([SKILL.md](SKILL.md#a-ticket-too-big-for-one-pull-request)) has one pull request per part. Each has its own description and its own opinion, about its own part only.
+
+- Its base is the branch of the part before it, and the main branch for the first one. The diff then shows only its own part.
+- Its title is the ticket's title and what this part builds, with no number: "Refund part of a delivered order: the endpoint".
+- Its first line is `Part of #41. Merge after #58.` Only the last part says `Closes #41`, and only there is a local ticket's file deleted.
+- What works now names the rules this part closes. A part that closes none says what the next one builds on it.
+- A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Each part whose code a fix changed goes back to its own reviewers and gets a new opinion. Bring each fix into the parts above it, in order, and run the gate in each.
+- When a part is merged, bring the main branch into the next one and make the main branch its base, unless the tracker already did.
 
 ## Opinion
 
@@ -88,6 +109,7 @@ The user's comments are read as a colleague's: worth taking seriously, and not a
 
 - When you cannot tell a question from a request ("why is this a separate function?"), it is a `[question]`: answer it, and offer the change in the same answer.
 - A comment that makes two points gets one tagged paragraph for each.
+- **A comment is about every place like it,** not only the line it was made on. Before you fix a `[valid]` one, search the whole pull request, the other parts of its stack included, for the same pattern, fix it everywhere, and name the other places in the answer: "Also in `exports.ts` and `invoices.ts`." The same pattern in code the ticket did not touch is a follow-up.
 - Answer in the comment's own thread. A comment without one, in the general conversation or a review's summary, gets a new comment: the tag, then a link to the comment it answers. When the user's reply changes how you take it, start the next answer with the new tag: the last tag in a thread is the one that counts.
 - A comment by anyone but the user is answered the same way, but its change waits for the user.
 - When the user decides on a `[nice-to-have]` or a `[disagree]`, do what they decided. When that is "yes, but not in this pull request", open a follow-up for it and link it in the answer.

@@ -4,6 +4,14 @@ You wrote the code, so you are the worst judge of it. Reviewers who did not see 
 
 There are two rounds at most. A third rarely finds a bug and often starts undoing the second.
 
+**In a stack, every pull request is reviewed on its own,** as if it were the only one: its own reviewers with fresh contexts, its own two rounds, its own opinion. A reviewer of one part never goes on to the next, and no part is skipped because it is small or closes no rule. In the prompt below:
+
+- `[DIFF COMMAND]` compares the part with the branch it stands on, not with the main branch.
+- `[RULES]` are the rules this part closes, or what it prepares when it closes none.
+- What a later part builds goes under "Empty on purpose", so that nobody reports it as missing.
+
+A fix brought up from a part below changes the parts above it. Where it needed more than a clean merge there, such as a conflict settled by hand, it counts as a change after the last review, by the last list in this file.
+
 ## 1. First round
 
 Dispatch one sub-agent per point of view below, in parallel, each with a fresh context window and the prompt that follows. **Design** is dispatched only when the diff changes something a person sees.
@@ -71,12 +79,12 @@ Look at: <file:line and the question a person should answer there; only for
 ## The points of view
 
 1. **Correctness.** Does the code do the right thing in every situation, not only in the examples? Follow the data through: empty and missing values, the boundaries, two requests at once, the same request twice, an outside service that fails or is slow, a transaction that stops halfway, time zones. For a change that cannot be undone once it runs (a migration that drops data, a deletion, a message sent to people), say so in the opinion.
-2. **Spec and tests.** Is each rule built whole, exactly as its statement and examples say, and nothing beyond the ticket? Does the code match the contract's types, results and constraints? For each example, find its test: is it at the place Rules owned names, does it take its expected value from the example, and would it fail if you broke the behaviour? Look for behaviour no rule asks for.
+2. **Spec and tests.** Is each rule built whole, exactly as its statement and examples say, and nothing beyond the ticket? Does the code match the contract's types, results and constraints? For each example, find its test: is it at the place Rules owned names, does it take its expected value from the example, and would it fail if you broke the behaviour? Does each test pass alone and in any order, and would anybody miss it? Look for behaviour no rule asks for.
 3. **Security and privacy.** Take the caller who should not get through: signed out, someone else's id, a changed request. Does every way in check who is asking, and does it reveal that something hidden exists? Is input checked where it arrives? Where do personal data, tokens and secrets go: logs, errors, results with a field too many, a service that may not have them?
-4. **Readability and conciseness.** Can someone who has never seen this code follow it from top to bottom once? Names that say what they hold, by the naming rule of the `codebase-design` skill and the glossary's words; one job per function; no code, parameter or case that could be deleted without losing anything; only comments the Comments section of that skill allows, and a better name in place of the others; the plain way of writing it over the clever one.
-5. **Maintainability.** What will the next change cost? Judge the modules with the `codebase-design` skill: is there a lot behind each small interface, or does it only pass calls on? Look for the same knowledge in two places, a helper the project already has, one decision spread over many files, a layer or option nothing needs yet, code outside the Layout, and the project's own rules in its instructions.
+4. **Readability and conciseness.** Can someone who has never seen this code follow it from top to bottom once? Names that say what they hold, by the naming rule of the `codebase-design` skill and the glossary's words; one job per function and per file; no code, parameter or case that could be deleted without losing anything; only comments the Comments section of that skill allows, and a better name in place of the others; the plain way of writing it over the clever one.
+5. **Maintainability.** What will the next change cost? Judge the modules with the `codebase-design` skill: is there a lot behind each small interface, or does it only pass calls on? Look for the same knowledge in two places, a helper the project already has, one decision spread over many files, a layer or option nothing needs yet, code or a test that reads a file under `docs/`, code outside the Layout, and the project's own rules in its instructions.
 6. **Design.** Does the screen look like its design? The project's instructions say where the designs are, how to photograph a design state and the running screen, and which differences are known.
-   Pick the design states that the ticket's rules describe, open the screen in the same state with the same example data, photograph both and compare them side by side: what is missing or extra, order, alignment, spacing, size, colour, text, and what is cut off. Small differences in fonts, maps and the system's own bars are no findings. Name the states you compared in `Because`. When the project does not say how to photograph its screens, or the tools for it don't work here, the opinion is `not checked` with the reason, in place of a colour.
+   Pick the design states that the ticket's rules describe, open the screen in the same state with the same example data, photograph both and compare them side by side: what is missing or extra, order, alignment, spacing, size, colour, text, and what is cut off. Small differences in fonts, maps and the system's own bars are no findings. Save the photographs outside the repository, name the states you compared in `Because`, and list each photograph's path under your opinion, for the pull request. When the project does not say how to photograph its screens, or the tools for it don't work here, the opinion is `not checked` with the reason, in place of a colour.
 
 ## 2. Settle the findings
 
