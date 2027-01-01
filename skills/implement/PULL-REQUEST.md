@@ -58,7 +58,7 @@ The design reviewer's photographs go on the pull request, so the user can judge 
 A ticket built as a stack ([SKILL.md](SKILL.md#a-ticket-too-big-for-one-pull-request)) has one pull request per part. Each has its own description and its own opinion, about its own part only.
 
 - Its base is the branch of the part before it, and the main branch for the first one. The diff then shows only its own part.
-- Its title is the ticket's title and the part: "Refund part of a delivered order (2 of 3): the endpoint".
+- Its title is the ticket's title and what this part builds, with no number: "Refund part of a delivered order: the endpoint".
 - Its first line is `Part of #41. Merge after #58.` Only the last part says `Closes #41`, and only there is a local ticket's file deleted.
 - What works now names the rules this part closes. A part that closes none says what the next one builds on it.
 - A comment is answered in the part it was made on, and fixed in every open part that has the same problem. Each part whose code a fix changed goes back to its own reviewers and gets a new opinion. Bring each fix into the parts above it, in order, and run the gate in each.
