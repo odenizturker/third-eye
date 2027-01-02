@@ -47,8 +47,6 @@ description: What the Orders domain stores.
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 # Stores
@@ -122,8 +120,6 @@ description: Every way into the Orders domain.
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 # Types
@@ -294,8 +290,6 @@ description: Decides who may see an order; every entry point that returns an ord
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 # Purpose
@@ -356,8 +350,6 @@ description: Domains talk to each other through domain events, never through dir
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 Orders and Invoices are deployed and changed by different people, so a module in one domain never calls a module in another directly; it publishes a domain event and the other domain reacts. Synchronous calls were rejected because a failing Invoices deploy would block order placement.
@@ -418,8 +410,6 @@ description: The gate command, where each domain's code lives, and what only the
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 # Gate
@@ -491,8 +481,6 @@ description: The accounts at outside services the code needs, and where their ke
 status: stable
 lifecycle: architected
 generated: { by: to-architecture/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 # Secrets
@@ -574,7 +562,8 @@ Data, entry points, shared module, decision, guardrails and outside setup files 
 | `status` | OKF meaning: `stable` once confirmed, `deprecated` when the shared module or decision should no longer exist |
 | `lifecycle` | See below |
 | `generated` | `{ by: to-architecture/<model-id>, at: <ISO 8601> }`, updated on every write |
-| `verified` | A one-element list with the user's confirmation, replaced each time the user confirms, never appended. Its `at` is the time it is written, so it is never earlier than `generated`'s. A doc written again before the user confirms keeps its old `verified`, and `check-docs` lists it as awaiting the user's confirmation |
+
+No key says that the user confirmed the doc: they confirm it by merging it, so every doc on the main branch is confirmed. `check-docs` lists one that differs from it as not merged yet.
 
 ### `lifecycle`
 
@@ -597,7 +586,7 @@ The same values as specs, so `to-tickets` can treat both the same way:
 
 ### Specs
 
-On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule, or an existing rule's new statement or examples, that the user approves, as `to-spec`'s FORMAT.md says. On a spec it writes a rule into, it sets `generated` to `{ by: to-architecture/<model-id>, at: <ISO 8601> }` and replaces `verified` with the user's confirmation of the design, the keys `to-spec`'s FORMAT.md describes.
+On every in-scope spec, `to-architecture` sets `lifecycle: architected` and leaves `pending` untouched. A deprecated spec keeps `status: deprecated`, which tells `to-tickets` to remove the feature. It never edits anything else in a spec, except to write a missing rule, or an existing rule's new statement or examples, that the user approves, as `to-spec`'s FORMAT.md says. On a spec it writes a rule into, it sets `generated` to `{ by: to-architecture/<model-id>, at: <ISO 8601> }`, the key `to-spec`'s FORMAT.md describes.
 
 ## Index files
 

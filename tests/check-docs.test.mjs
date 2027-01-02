@@ -9,9 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "check-docs", "check-docs.mjs");
 
-const STAMP = `generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }
-verified:
-  - { by: "human:someone", at: 2026-10-30T21:05:00Z }`;
+const STAMP = "generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }";
 
 // A small project whose docs follow both formats exactly.
 const VALID = {
@@ -337,44 +335,70 @@ test("spec frontmatter", () => {
   fails({ [SPEC]: replace("status: stable", "status: draft") }, /status must be stable or deprecated/);
   fails({ [SPEC]: replace("type: FeatureSpec", "type: Spec") }, /type must be FeatureSpec/);
   fails({ [SPEC]: replace(/---\n[\s\S]*?\n---\n/, "") }, /has no frontmatter/);
-  fails(
-    { [SPEC]: replace('  - { by: "human:someone", at: 2026-10-30T21:05:00Z }', '  - { by: "human:a", at: 1 }\n  - { by: "human:b", at: 2 }') },
-    /verified must be a list with exactly one/,
-  );
+  fails({ [SPEC]: replace(/generated: .*\n/, "") }, /generated must be/);
+  fails({ [SPEC]: replace(STAMP, `${STAMP}\nverified:\n  - { by: "human:someone", at: 2026-10-30T21:05:00Z }`) }, /verified is no longer used, delete it/);
 });
 
-test("a doc with generated but no verified awaits the user's confirmation, without failing check", () => {
-  const unverified = replace(/verified:\n  - .*\n/, "");
-  const { status, output } = run({ [MODULE]: unverified, [SPEC]: unverified });
-  assert.equal(status, 0, output);
-  assert.match(output, /orders\/refund-policy\.md: awaiting the user's confirmation \(no verified\)/);
-  assert.match(output, /partial-refund\.md: awaiting the user's confirmation \(no verified\)/);
-  assert.match(output, /check-docs: OK \(.*\), 2 docs awaiting the user's confirmation\n/);
-  assert.doesNotMatch(output, /verified must be/);
+// Commits VALID on the branch main, then runs the script on the docs as the edits leave them.
+// With behindRemote, the edits are merged at the remote and the local branch does not have them.
+function runAfterMerge(edits, args, { behindRemote = false } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "check-docs-"));
+  const git = (...command) => {
+    const identity = ["-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"];
+    const { status, stderr } = spawnSync("git", ["-C", root, ...identity, ...command], { encoding: "utf8" });
+    assert.equal(status, 0, stderr);
+  };
+  const write = (files) => {
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), content);
+    }
+  };
+  try {
+    write({ ...VALID, ...TICKETS });
+    git("init", "--quiet", "--initial-branch=main");
+    git("add", ".");
+    git("commit", "--quiet", "-m", "docs");
+    git("switch", "--quiet", "--create", "work");
+    write(Object.fromEntries(Object.entries(edits).map(([path, edit]) => [path, typeof edit === "function" ? edit(VALID[path]) : edit])));
+    if (behindRemote) {
+      git("commit", "--quiet", "--all", "-m", "merged at the remote");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      git("switch", "--quiet", "main");
+    }
+    const result = spawnSync(process.execPath, [SCRIPT, ...args, "--root", root], { encoding: "utf8" });
+    return { status: result.status, output: result.stdout + result.stderr };
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
 
-  // Alongside a real problem, the notice is still listed but only the problem is counted.
-  const both = run({ [MODULE]: unverified, [DATA]: replace("type: Data", "type: Store") });
+const REWORDED = { [MODULE]: replace("# Purpose\n", "# Purpose\n\nReworded.\n") };
+
+test("a doc that differs from the main branch is listed as not merged yet, without failing check", () => {
+  const { status, output } = runAfterMerge(REWORDED, ["check"]);
+  assert.equal(status, 0, output);
+  assert.match(output, /orders\/refund-policy\.md: not merged yet \(differs from main\)/);
+  assert.match(output, /check-docs: OK \(.*\), 1 doc not merged yet\n/);
+
+  const added = runAfterMerge({ "docs/architecture/new-decision.md": "---\n---\n" }, ["check"]);
+  assert.match(added.output, /new-decision\.md: not merged yet/);
+
+  const both = runAfterMerge({ ...REWORDED, [DATA]: replace("type: Data", "type: Store") }, ["check"]);
   assert.equal(both.status, 1, both.output);
-  assert.match(both.output, /type must be Data/);
-  assert.match(both.output, /refund-policy\.md: awaiting the user's confirmation/);
-  assert.match(both.output, /check-docs: 1 problem, 1 doc awaiting the user's confirmation/);
-
-  // A verified that is there but malformed, or no generated either, is still a problem.
-  fails({ [MODULE]: replace(/verified:\n  - .*\n/, "verified: []\n") }, /verified must be a list with exactly one/);
-  fails({ [MODULE]: replace(/generated: .*\nverified:\n  - .*\n/, "") }, /generated must be[\s\S]*verified must be a list/);
+  assert.match(both.output, /check-docs: 1 problem, 2 docs not merged yet/);
 });
 
-test("a doc written again after the user last confirmed it awaits the user's confirmation again", () => {
-  const later = replace("generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }", "generated: { by: to-spec/model, at: 2026-10-30T22:00:00Z }");
-  const { status, output } = run({ [MODULE]: later });
-  assert.equal(status, 0, output);
-  assert.match(output, /refund-policy\.md: awaiting the user's confirmation \(generated later than verified\)/);
-  assert.match(output, /1 doc awaiting the user's confirmation/);
+test("what needs no confirmation is not listed as unmerged", () => {
+  assert.doesNotMatch(runAfterMerge({}, ["check"]).output, /not merged/);
+  assert.doesNotMatch(runAfterMerge({ [SPEC]: replace("lifecycle: architected", "lifecycle: ticketed") }, ["check"]).output, /not merged/);
+  // Without git there is no main branch to compare with.
+  assert.doesNotMatch(run(REWORDED).output, /not merged/);
+});
 
-  // Confirmed at the same time it was written, or later, is confirmed.
-  const same = replace("generated: { by: to-spec/model, at: 2026-10-30T21:00:00Z }", "generated: { by: to-spec/model, at: 2026-10-30T21:05:00Z }");
-  assert.doesNotMatch(run({ [MODULE]: same }).output, /awaiting/);
-  assert.doesNotMatch(run({}).output, /awaiting/);
+test("the remote's main branch decides, also when the local one is behind it", () => {
+  const { output } = runAfterMerge(REWORDED, ["check"], { behindRemote: true });
+  assert.match(output, /refund-policy\.md: not merged yet \(differs from origin\/main\)/);
 });
 
 test("pending map", () => {
@@ -1104,11 +1128,11 @@ test("an architected guardrails file needs a gate ticket", () => {
   assert.equal(runTickets({ ...alone, [GUARDRAILS]: replace("lifecycle: architected", "lifecycle: implemented") }).status, 0);
 });
 
-test("tickets are cut only from confirmed docs", () => {
-  ticketsFail(
-    { [MODULE]: replace(/verified:\n  - .*\n/, "") },
-    /refund-policy\.md: awaiting the user's confirmation \(no verified\): tickets are cut only from confirmed docs/,
-  );
+test("tickets are cut only from merged docs", () => {
+  assert.equal(runAfterMerge({}, TICKET_ARGS).status, 0);
+  const { status, output } = runAfterMerge(REWORDED, TICKET_ARGS);
+  assert.equal(status, 1, output);
+  assert.match(output, /refund-policy\.md: not merged yet \(differs from main\): tickets are cut only from merged docs/);
 });
 
 test("tickets needs a directory that exists", () => {
