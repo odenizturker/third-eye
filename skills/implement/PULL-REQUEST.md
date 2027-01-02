@@ -106,6 +106,8 @@ The heading is the worst colour in the table, by rule:
 
 ## Answering comments
 
+Work in the ticket's worktree, as step 1 of [SKILL.md](SKILL.md) says. When it is gone, make it again from the pull request's branch.
+
 The user's comments are read as a colleague's: worth taking seriously, and not always a request. Some only ask, some are ideas, and some are wrong. Check each one against the code, the spec and the contract before you decide, and start your answer with the **tag** that says how you took it:
 
 | Tag | The comment is | What you do |
