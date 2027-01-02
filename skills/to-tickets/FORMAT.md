@@ -33,6 +33,8 @@ Everything an implementer needs follows from the rules a ticket closes:
   rule, inside the Layout of the guardrails file.
 - **Where the code goes and how it is checked:** the Layout and Gate sections of `docs/architecture/guardrails.md`.
 - **How every contract crosses a boundary:** `docs/architecture/contract-conventions.md`.
+- **What the whole system has decided:** `docs/architecture/libraries.md`, which says what each library is used for, and
+  every other decision file that `docs/architecture/index.md` lists and the ticket touches.
 
 The contract is read-only for the implementer. When it cannot carry a rule, or is wrong, the implementer stops, sets
 the ticket's status to `needs-architecture` with the reason, and leaves the contract to `to-architecture`. The one
