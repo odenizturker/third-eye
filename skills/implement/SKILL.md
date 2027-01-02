@@ -77,6 +77,9 @@ Tests show that the parts work; only the running program shows that they work to
 - What goes wrong is a bug the tests missed: write the failing test first, as for any other, then fix it, and walk through it again.
 - A step that needs a person (a password, a fingerprint, a paid membership) is not worked around. Go as far as it, and put the rest under Before you merge in the pull request. Never sign in with an account you find on the machine, and keep its name and address out of every picture: use the test account the project gives you, or stop there.
 - Where a walk ends on a screen that is still empty, give the screen its name in a throwaway copy, to see that the right one opened, and say so in the pull request.
+- **Never stop what you did not start.** A port that is taken, or a simulator in use, means that another worktree's agent or the user is at work. Stop only your own: a process by the id you got when you started it, a container through your own worktree's Compose project, never by a name or a port. Stop all of it as soon as the walk is over, also what runs on in the background, such as a database: others wait for it.
+- **See that the program that answers is yours** before you walk through it. Where the port was taken, your own did not start, and the address still answers, with another worktree's code.
+- When what you need is taken, wait, and try again from time to time. When it is still taken after 30 minutes, go on with the ticket, and say in the pull request that the walk was not tried and why.
 - When the program cannot run on this machine, or the project does not say how to start it, say so in the pull request. It does not stop the ticket.
 - Walk through it again when a later fix changes what a person does or sees.
 
