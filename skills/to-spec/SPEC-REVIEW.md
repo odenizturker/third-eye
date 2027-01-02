@@ -115,7 +115,7 @@ Apply only what the user approved, or did not object to:
    its target `file#rule` and the wording. Decisions that touch several domains go first, with every file they touch.
 2. Dispatch one sub-agent per domain, in parallel, each editing only its own spec files from the list, following
    `to-spec`'s FORMAT.md (rule names kept, a new rule on a story's `Rules:` line, removed rules to Retired,
-   `generated`, `verified` and `pending` as an update requires; a change to `needs` alone changes nothing else).
+   `generated` and `pending` as an update requires; a change to `needs` alone changes nothing else).
 3. Update the glossary, the milestones' left-for-later list and any design drift list yourself. This is the one place
    `to-spec` edits the glossary, and only with the user's answers.
 4. Run `check-docs`'s `check` command until it prints `OK`.

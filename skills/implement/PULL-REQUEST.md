@@ -9,6 +9,10 @@ The title is the ticket's title. The body holds these sections, leaving out the 
 ```markdown
 Closes #41
 
+## Merging confirms
+
+- An order keeps the payment provider's id of each refund: [`orders/data.md`](https://github.com/acme/shop/blob/3f2c1ab/docs/architecture/orders/data.md)
+
 ## Before you merge
 
 - [ ] Before the launch: put the lawyer's text in place of the placeholder in `refund-terms.en.json`.
@@ -41,7 +45,8 @@ On an iPhone 17 simulator:
 - Refunds are locked per order, so two requests at once cannot refund the same item.
 ```
 
-- **Before you merge:** manual work outside the code, one checkbox each: a placeholder to fill, a try on a real device, an account the design missed, with its setup ticket. Say when it can wait for the launch. It comes first because nothing else in the pull request reminds the user of it.
+- **Merging confirms:** when the pull request changes a file in `docs/specs/` or `docs/architecture/`, what each change decides, one line each, with a link to the file. The user confirms a doc by merging it, so nothing that is decided there may be missing from this list. A change of wording that decides nothing is left out. It comes first.
+- **Before you merge:** manual work outside the code, one checkbox each: a placeholder to fill, a try on a real device, an account the design missed, with its setup ticket. Say when it can wait for the launch. It comes this early because nothing else in the pull request reminds the user of it.
 - **What works now:** what a person can do now, then each closed rule with its tests. For a ticket that closes no rule, what the subject doc asked for.
 - **Tried in the running program:** where it ran, then one line per walk with what was seen: ✅ it worked, ❌ it does not work yet, with the reason, ⚪ not tried, with the reason. Only what you really walked through gets a ✅; a passing test is not a walk.
 - **Empty for now:** the stand-ins, each with the ticket that fills it when there is one, and the parts of a later ticket you had to build.

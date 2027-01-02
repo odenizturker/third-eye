@@ -4,6 +4,7 @@
 // to-architecture/FORMAT.md: when a format changes, change this file with it.
 // No dependencies: Node's standard library only.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 
@@ -14,13 +15,12 @@ const USAGE = `Usage:
   check-docs.mjs order [--root <dir>]
   check-docs.mjs setup [--root <dir>] [<account>...]
 
-  check      Report every broken format rule. Exits 1 if there is any. A doc with
-             generated but no verified, or generated later than verified, is listed
-             apart, as awaiting the user's confirmation, and does not by itself fail
-             the check.
+  check      Report every broken format rule. Exits 1 if there is any. A doc
+             that differs from the main branch is listed apart, as not merged yet,
+             and does not by itself fail the check.
   coverage   Print the rule -> owner -> tested-at table, for the given domains or all of them.
   tickets    Check a directory of ticket files against the docs. Exits 1 on any problem,
-             a doc awaiting the user's confirmation included.
+             a doc that is not merged yet included.
   order      Print the specs in build order, from their needs, the specs to architect
              and the specs ready to ticket. Exits 1 if the needs are broken or form a cycle.
   setup      Say which variables of the outside setup file have no value in the environment,
@@ -89,11 +89,9 @@ function usageError(message) {
 // ---------------------------------------------------------------- problems
 
 const problems = [];
-// Docs written but not yet confirmed by the user: not a problem for check, since
-// verified is only written after the user confirms; tickets counts them as problems.
+// Docs that differ from the main branch. The user confirms a doc by merging it, so these
+// are not confirmed yet: no problem for check, but one for tickets.
 const notices = [];
-const AWAITING = "awaiting the user's confirmation (no verified)";
-const AWAITING_AGAIN = "awaiting the user's confirmation (generated later than verified)";
 let root = "";
 
 function problem(file, message) {
@@ -275,14 +273,8 @@ function checkCommonFrontmatter(doc, { types, lifecycles }) {
   if (!isGenerated) {
     problem(doc.file, "generated must be { by: <skill>/<model-id>, at: <ISO 8601> }");
   }
-  const verified = fm.verified;
-  if (verified === undefined && isGenerated) {
-    notice(doc.file, AWAITING);
-  } else if (!Array.isArray(verified) || verified.length !== 1 || !verified[0]?.by || !verified[0]?.at) {
-    problem(doc.file, "verified must be a list with exactly one { by, at } entry: replace it each time the user confirms, never append");
-  } else if (isGenerated && Date.parse(generated.at) > Date.parse(verified[0].at)) {
-    // Written again after the user last confirmed it: what changed is not confirmed yet.
-    notice(doc.file, AWAITING_AGAIN);
+  if (fm.verified !== undefined) {
+    problem(doc.file, "verified is no longer used, delete it: the user confirms a doc by merging it");
   }
 }
 
@@ -1234,7 +1226,6 @@ function printSetup(setup, wanted) {
   const broken = problems.filter(({ file }) => file === relative(root, setup.file));
   if (broken.length) {
     problems.splice(0, problems.length, ...broken);
-    notices.length = 0;
     reportProblems();
     return;
   }
@@ -1417,6 +1408,32 @@ function checkTickets(dir, specs, architecture, inScope) {
   return tickets;
 }
 
+// ---------------------------------------------------------------- merged or not
+
+function git(...args) {
+  const { status, stdout } = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  return status === 0 ? stdout : null;
+}
+
+function findMainBranch() {
+  const candidates = ["origin/HEAD", "origin/main", "origin/master", "main", "master"];
+  const found = candidates.find((name) => git("rev-parse", "--verify", "--quiet", `${name}^{commit}`) !== null);
+  return found && git("rev-parse", "--abbrev-ref", found).trim();
+}
+
+// Without git, or without a main branch, there is nothing to compare with and nothing to say.
+function noticeUnmergedDocs() {
+  const mainBranch = findMainBranch();
+  if (!mainBranch) return;
+  const folders = ["docs/specs", "docs/architecture"];
+  // A change of lifecycle alone is a skill's own bookkeeping: there is nothing in it to confirm.
+  const changed = git("diff", "--name-only", "--relative", "-z", "-I^lifecycle: ", mainBranch, "--", ...folders) ?? "";
+  const added = git("ls-files", "--others", "--exclude-standard", "-z", "--", ...folders) ?? "";
+  for (const file of `${changed}${added}`.split("\0")) {
+    if (file.endsWith(".md") && basename(file) !== "index.md") notice(join(root, file), `not merged yet (differs from ${mainBranch})`);
+  }
+}
+
 // ---------------------------------------------------------------- main
 
 function main() {
@@ -1440,7 +1457,6 @@ function main() {
       return;
     }
     problems.splice(0, problems.length, ...broken);
-    notices.length = 0;
     reportProblems();
     return;
   }
@@ -1465,9 +1481,10 @@ function main() {
   checkOwnership(specs, owners, inScope);
   checkStoreRefs(specs, architecture.domainDocs, inScope);
   const tickets = args.command === "tickets" ? checkTickets(resolve(root, args.ticketsDir), specs, architecture, inScope) : null;
+  noticeUnmergedDocs();
   if (args.command === "tickets") {
     // Tickets are cut only from a design the user has confirmed.
-    for (const { file, message } of notices.splice(0)) problems.push({ file, message: `${message}: tickets are cut only from confirmed docs` });
+    for (const { file, message } of notices.splice(0)) problems.push({ file, message: `${message}: tickets are cut only from merged docs` });
   }
 
   if (problems.length === 0) {
@@ -1476,7 +1493,7 @@ function main() {
     const counted = tickets
       ? `${tickets.length} tickets closing ${new Set(tickets.flatMap((ticket) => ticket.closes)).size} rules`
       : `${specs.length} specs, ${ruleCount} rules, ${architecture.domains.length} architected domains, ${modules.length} shared modules, ${decisions.length} decisions`;
-    console.log(`check-docs: OK (${counted})${awaitingCount()}`);
+    console.log(`check-docs: OK (${counted})${unmergedCount()}`);
     return;
   }
   reportProblems();
@@ -1490,8 +1507,8 @@ function printNotices() {
   console.log("");
 }
 
-function awaitingCount() {
-  return notices.length ? `, ${notices.length} doc${notices.length === 1 ? "" : "s"} awaiting the user's confirmation` : "";
+function unmergedCount() {
+  return notices.length ? `, ${notices.length} doc${notices.length === 1 ? "" : "s"} not merged yet` : "";
 }
 
 function reportProblems() {
@@ -1501,7 +1518,7 @@ function reportProblems() {
   for (const { file, message } of unique) console.log(`${file}: ${message}`);
   console.log("");
   printNotices();
-  console.log(`check-docs: ${unique.length} problem${unique.length === 1 ? "" : "s"}${awaitingCount()}`);
+  console.log(`check-docs: ${unique.length} problem${unique.length === 1 ? "" : "s"}${unmergedCount()}`);
   process.exitCode = 1;
 }
 

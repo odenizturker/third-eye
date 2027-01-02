@@ -28,7 +28,7 @@ Division of labour:
 
 Read [FORMAT.md](FORMAT.md) before writing.
 
-**When the user cannot be asked**, as when this skill runs as a sub-agent, never answer for them. In step 3, return the questions, each with its recommended answer, and stop before writing. From step 5 on, apply what needs no answer, commit, and return every question left with its recommended answer, step 7's confirmation among them; the review's findings are handled as ARCHITECTURE-REVIEW.md says. `verified` and the specs' `lifecycle` wait for the answers.
+**When the user cannot be asked**, as when this skill runs as a sub-agent, never answer for them. In step 3, return the questions, each with its recommended answer, and stop before writing. From step 5 on, apply what needs no answer, commit, and return every question left with its recommended answer, step 7's confirmation among them; the review's findings are handled as ARCHITECTURE-REVIEW.md says. The specs' `lifecycle` waits for the answers.
 
 ## Process
 
@@ -105,7 +105,7 @@ Write or update the data and entry points files of every touched domain, the sha
 
 ### 5. Check
 
-Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`; a file it lists as awaiting the user's confirmation is not a problem, since `verified` is written in step 7. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
+Call the Skill tool with `check-docs` and run its `check` command, passing each in-scope spec with `--in-scope`. Fix what it reports and run it again until it prints `OK`; a file it lists as not merged yet is not a problem. Do not judge rule coverage by reading the docs: the script's answer is the one that counts.
 
 A rule it reports as unowned or owned twice is a gap in the design, not a slip. Do not continue; take the gap back to the user.
 
@@ -119,17 +119,17 @@ Run the architecture review in [ARCHITECTURE-REVIEW.md](ARCHITECTURE-REVIEW.md):
 
 Show the user the files written and the coverage table for every touched domain, as printed by `check-docs`'s `coverage` command, and ask for confirmation. For an architecture-only change, show only the rows that changed. Then, following FORMAT.md:
 
-- set `lifecycle: architected`, `generated` and `verified` on every architecture file you created or changed, and `generated` and `verified` on every spec you wrote a rule into;
+- set `lifecycle: architected` and `generated` on every architecture file you created or changed, and `generated` on every spec you wrote a rule into;
 - set `lifecycle: architected` on every in-scope spec, leaving its `pending` map in place for `to-tickets`;
 - update the indexes.
 
-Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK` and list no file as awaiting the user's confirmation.
+Run `check-docs`'s `check` command once more, this time without `--in-scope`. It must print `OK`.
 
-Do not touch tickets or code, or spec content beyond a rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, `needs` when it fills them in, and `generated` and `verified` on a spec it wrote a rule into.
+Do not touch tickets or code, or spec content beyond a rule the user approved in step 5. Otherwise the only spec frontmatter this skill writes is `lifecycle`, `needs` when it fills them in, and `generated` on a spec it wrote a rule into.
 
 ### 8. Report
 
-List the files written, the decisions made outside the scope, the contradictions resolved, the names changed to follow the glossary, what the review changed, and the choices you made from its minor pile. The next step is `to-tickets`.
+List the files written, the decisions made outside the scope, the contradictions resolved, the names changed to follow the glossary, what the review changed, and the choices you made from its minor pile. The next step is `to-tickets`, once the user has merged these docs: merging is what makes them confirmed.
 
 ## Rules of thumb
 

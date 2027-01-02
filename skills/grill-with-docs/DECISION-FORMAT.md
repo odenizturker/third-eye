@@ -14,8 +14,6 @@ description: Domains talk to each other through domain events, never through dir
 status: stable
 lifecycle: architected
 generated: { by: grill-with-docs/<model-id>, at: 2026-10-30T23:30:00Z }
-verified:
-  - { by: "human:<user-id>", at: 2026-10-30T23:40:00Z }
 ---
 
 {1-3 paragraphs: what's the context, what did we decide, and why.}
@@ -34,7 +32,8 @@ That's it. A decision file can be a single paragraph. When the why rests on a re
 | `status` | `stable` once the user has confirmed it; `deprecated` when the decision should no longer hold |
 | `lifecycle` | `architected` on every write: the decision is recorded and the code may not match it yet |
 | `generated` | `{ by: grill-with-docs/<model-id>, at: <ISO 8601> }`, updated on every write |
-| `verified` | A one-element list with the user's confirmation: `{ by: "human:<id>", at: <ISO 8601> }`. Replaced each time the user confirms, never appended. Its `at` is the time it is written, so it is never earlier than `generated`'s. A doc written again before the user confirms keeps its old `verified`, and `check-docs` lists it as awaiting the user's confirmation. Use the user's git `user.email` as the id if they have not given one |
+
+No key says that the user confirmed the doc: they confirm it by merging it, so every doc on the main branch is confirmed. `check-docs` lists one that differs from it as not merged yet.
 
 When a decision is reversed, don't delete its file: set `status: deprecated` and `lifecycle: architected`, and say what replaces it.
 
