@@ -64,6 +64,8 @@ Follow [TDD.md](TDD.md). Go through the rules' examples one at a time: one examp
 
 A `gate` ticket has no examples. It builds what the guardrails file describes: the gate command, CI running it, every protected file complete, and the smallest package each of them needs to run, so that later tickets need not touch a protected file. Show that each check works by making it fail once on a deliberate mistake.
 
+It also lets the user run the program on their own machine, as `libraries.md` says: one command starts every service the program needs beside it and keeps their data until the user deletes it. They read their address, name and password from the same environment variables as the program, through fnox where the project has it, so that nothing is written down twice. A password that only opens a database on that machine is no secret. `README.md` shows the way from a fresh clone to the running program. See it work once: write something, stop everything, start it again and find it there. A later ticket that needs one more such service adds it to the same command and to the README.
+
 Then run the gate command. It must exit 0, and "Done" in the `to-tickets` skill's FORMAT.md must hold, before anyone reviews.
 
 ### Try it as a person would
