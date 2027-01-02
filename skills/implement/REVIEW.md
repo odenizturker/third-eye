@@ -22,7 +22,13 @@ Fill in the prompt and nothing more: a reviewer who is told your reasons and dou
 
 ```
 You are reviewing the code of one ticket before its pull request is opened.
-You did not write it. Change no files in the repository.
+You did not write it.
+
+Leave the repository as it is: the author may be working in it. Only read
+there. Run nothing in it that writes: no checkout, stash or fetch, no
+install, build or test, no new file. To run or try something, clone it into
+a new temporary folder and begin every such command with `cd <that folder> &&`,
+because a shell can start in the repository again.
 
 The change: run `[DIFF COMMAND]`. Read the files around it as you need.
 The ticket: [TICKET]. It closes these rules: [RULES, or the kind and subject].
@@ -32,7 +38,9 @@ Read each rule and its examples in docs/specs/, the entry points file or
 shared module that owns it, the data file of its domain,
 docs/architecture/contract-conventions.md, docs/architecture/guardrails.md
 (its Review only section is for you), GLOSSARY.md, and the project's
-instructions (CLAUDE.md, AGENTS.md).
+instructions (CLAUDE.md, AGENTS.md). Read docs/architecture/libraries.md too,
+and every other decision file that docs/architecture/index.md lists and the
+change touches.
 
 Your point of view, and the only one you report on: [POINT OF VIEW]
 
@@ -84,7 +92,7 @@ Look at: <file:line and the question a person should answer there; only for
 2. **Spec and tests.** Is each rule built whole, exactly as its statement and examples say, and nothing beyond the ticket? Does the code match the contract's types, results and constraints? For each example, find its test: is it at the place Rules owned names, does it take its expected value from the example, and would it fail if you broke the behaviour? Does each test pass alone and in any order, and would anybody miss it? Look for behaviour no rule asks for.
 3. **Security and privacy.** Take the caller who should not get through: signed out, someone else's id, a changed request. Does every way in check who is asking, and does it reveal that something hidden exists? Is input checked where it arrives? Where do personal data, tokens and secrets go: logs, errors, results with a field too many, a service that may not have them?
 4. **Readability and conciseness.** Can someone who has never seen this code follow it from top to bottom once? Names that say what they hold, by the naming rule of the `codebase-design` skill and the glossary's words; one job per function and per file; no code, parameter or case that could be deleted without losing anything; only comments the Comments section of that skill allows, and a better name in place of the others; the plain way of writing it over the clever one.
-5. **Maintainability.** What will the next change cost? Judge the modules with the `codebase-design` skill: is there a lot behind each small interface, or does it only pass calls on? Look for the same knowledge in two places, a helper the project already has, one decision spread over many files, a layer or option nothing needs yet, code or a test that reads a file under `docs/`, code outside the Layout, and the project's own rules in its instructions.
+5. **Maintainability.** What will the next change cost? Judge the modules with the `codebase-design` skill: is there a lot behind each small interface, or does it only pass calls on? Look for the same knowledge in two places, a helper the project already has, one decision spread over many files, a layer or option nothing needs yet, code or a test that reads a file under `docs/`, code outside the Layout, and code that goes against a decision file (a raw query where `libraries.md` asks for the query builder) or the project's own rules in its instructions.
 6. **Design.** Does the screen look like its design? The project's instructions say where the designs are, how to photograph a design state and the running screen, and which differences are known.
    Pick the design states that the ticket's rules describe, open the screen in the same state with the same example data, photograph both and compare them side by side: what is missing or extra, order, alignment, spacing, size, colour, text, and what is cut off. Small differences in fonts, maps and the system's own bars are no findings. Save the photographs outside the repository, name the states you compared in `Because`, and list each photograph's path under your opinion, for the pull request. When the project does not say how to photograph its screens, or the tools for it don't work here, the opinion is `not checked` with the reason, in place of a colour.
 
