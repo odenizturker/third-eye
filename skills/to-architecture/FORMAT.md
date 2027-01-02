@@ -372,7 +372,7 @@ A decision file is one to three paragraphs: the context, the decision, and why. 
 A decision about one domain's stores goes into its data file's Facts, one about a single entry point into its facts,
 and one about a shared module into its Purpose, not into a decision file.
 
-The libraries every domain uses are one decision file, `libraries.md`, written in the session that writes the guardrails file and extended when later work needs another. They pass the three gates by nature: no entry point hides them, so changing one touches every domain. It names each library, what it is used for, and why it was picked over the real alternative. It also says how the services the program needs beside it (a database, a queue) are started on a developer's machine: with what, and whether worktrees share them.
+The libraries every domain uses are one decision file, `libraries.md`, written in the session that writes the guardrails file and extended when later work needs another. They pass the three gates by nature: no entry point hides them, so changing one touches every domain. It names each library, what it is used for, and why it was picked over the real alternative. It also says how the services the program needs beside it (a database, a queue) are started on a developer's machine: with what, and whether worktrees share them or how each gets a port of its own.
 
 How every contract crosses a boundary is another, `contract-conventions.md`, written in the same session. Each entry
 point's contract states only what is its own, so what all of them share is decided here once; left out, the first
